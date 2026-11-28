@@ -545,7 +545,31 @@ const legacyOfficeShippingPrices={"01":500,"02":350,"03":450,"04":350,"05":350,"
 let shippingRatesData={};
 // الأسعار الخاصة (settings/shipping -> special): {code:{mode:"price"|"free",price,scope:"all"|"home"|"office"}}
 let shippingSpecialData={};
+// سعر توصيل خاص بمنتج (product.shippingSpecial) لولاية: رقم (0 = مجاني) أو null
+function productSpecialShip(ps,w){
+  if(!ps||typeof ps!=="object")return null;
+  if(ps.mode==="free")return 0;
+  if(ps.mode==="price"){const n=Number(ps.price);return(ps.price===""||ps.price==null||!(n>=0))?null:n;}
+  if(ps.mode==="wilaya"&&ps.perWilaya&&ps.perWilaya[w]){
+    const x=ps.perWilaya[w];
+    if(x.mode==="free")return 0;
+    if(x.mode==="price"){const n=Number(x.price);return(x.price===""||x.price==null||!(n>=0))?null:n;}
+  }
+  return null;
+}
 function specialShipPrice(w,type){
+  // 1) سعر خاص بالمنتج: يُطبَّق على السلة فقط إذا كان لكل منتج فيها سعر خاص لهذه الولاية (ويؤخذ الأعلى)، وإلا يبقى السعر العادي/العام
+  if(cart&&cart.length){
+    let max=null,all=true;
+    for(const item of cart){
+      const p=products.find(x=>String(x.firestoreId)===String(item.firestoreId))||item;
+      const v=productSpecialShip(p&&p.shippingSpecial,w);
+      if(v==null){all=false;break;}
+      max=max==null?v:Math.max(max,v);
+    }
+    if(all&&max!=null)return max;
+  }
+  // 2) السعر الخاص العام للولاية
   const sp=shippingSpecialData&&shippingSpecialData[w];
   if(!sp||(sp.mode!=="price"&&sp.mode!=="free"))return null;
   if(sp.scope==="home"&&type!=="home")return null;
@@ -743,6 +767,7 @@ function mapRestProduct(docSnap,index){
     shippingHome:data.shippingHome||"",
     shippingOffice:data.shippingOffice||"",
     deliveryMethod:data.deliveryMethod||"",
+    shippingSpecial:data.shippingSpecial||null,
     featured:data.featured===true,
     published:data.published!==false,
     stock:(data.stock===undefined||data.stock===null||data.stock==="")?null:Number(data.stock),
@@ -758,7 +783,7 @@ async function restGetDocument(path){
   return r.json();
 }
 // mask.fieldPaths: نطلب فقط الحقول التي يقرؤها mapRestProduct (أي حقل جديد يُقرأ هناك يجب إضافته هنا).
-const PRODUCT_FIELDS=["sku","SKU","reference","ref","code","name","product","name_fr","price","oldPrice","old_price","compareAtPrice","compare_at_price","image","imageUrl","photo","images","description","desc","description_fr","category","shippingHome","shippingOffice","deliveryMethod","featured","published","stock","showReviews","createdAt"];
+const PRODUCT_FIELDS=["sku","SKU","reference","ref","code","name","product","name_fr","price","oldPrice","old_price","compareAtPrice","compare_at_price","image","imageUrl","photo","images","description","desc","description_fr","category","shippingHome","shippingOffice","deliveryMethod","shippingSpecial","featured","published","stock","showReviews","createdAt"];
 const PRODUCT_MASK=PRODUCT_FIELDS.map(f=>"mask.fieldPaths="+f).join("&");
 async function restGetProducts(){
   let url=FIRESTORE_REST_BASE+"products?pageSize=1000&"+PRODUCT_MASK;
