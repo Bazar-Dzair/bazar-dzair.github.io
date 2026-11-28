@@ -331,6 +331,9 @@
 .shipping-rates-head,.shipping-rate-row{display:grid;gap:0;align-items:center}
 .shipping-rates-head.cols-home,.shipping-rate-row.cols-home{min-width:820px;grid-template-columns:55px 1fr 130px 220px 150px}
 .shipping-rates-head.cols-office,.shipping-rate-row.cols-office{min-width:640px;grid-template-columns:55px 1fr 150px 200px}
+.shipping-rates-head.cols-special,.shipping-rate-row.cols-special{min-width:760px;grid-template-columns:55px 1fr 170px 150px 170px}
+.shipping-rate-row.is-special{background:#fffaf2}
+.shipping-rate-row input:disabled{background:#f3f4f6;color:#9aa3ae;cursor:not-allowed}
 .shipping-rates-head{background:#f8fafc;padding:0 14px;min-height:48px;color:#667085;font-size:11px;font-weight:800;border-bottom:1px solid #e5e9ef}
 .shipping-rates-head>div{text-align:center;padding:0 6px}
 .shipping-rates-head>div:nth-child(2){text-align:right}

@@ -385,23 +385,26 @@ document.addEventListener("click",e=>{
 })();
 let shippingRatesLoaded=false;
 window.activeShippingTab="home";
-const shippingExpanded={home:false,office:false};
+const shippingExpanded={home:false,office:false,special:false};
+const SHIPPING_IDS={home:["shippingRatesBodyHome","shippingMoreHome"],office:["shippingRatesBodyOffice","shippingMoreOffice"],special:["shippingRatesBodySpecial","shippingMoreSpecial"]};
 const SHIPPING_COLLAPSE_COUNT=8;
 window.switchShippingTab=function(tab){
   window.activeShippingTab=tab;
-  const tabHome=document.getElementById("shippingTabHome"),tabOffice=document.getElementById("shippingTabOffice");
-  const secHome=document.getElementById("shippingSectionHome"),secOffice=document.getElementById("shippingSectionOffice");
+  const tabHome=document.getElementById("shippingTabHome"),tabOffice=document.getElementById("shippingTabOffice"),tabSpecial=document.getElementById("shippingTabSpecial");
+  const secHome=document.getElementById("shippingSectionHome"),secOffice=document.getElementById("shippingSectionOffice"),secSpecial=document.getElementById("shippingSectionSpecial");
   if(tabHome)tabHome.classList.toggle("active",tab==="home");
   if(tabOffice)tabOffice.classList.toggle("active",tab==="office");
+  if(tabSpecial)tabSpecial.classList.toggle("active",tab==="special");
   if(secHome)secHome.classList.toggle("hidden",tab!=="home");
   if(secOffice)secOffice.classList.toggle("hidden",tab!=="office");
+  if(secSpecial)secSpecial.classList.toggle("hidden",tab!=="special");
   const search=document.getElementById("shippingRatesSearch");
   if(search)search.value="";
   window.filterShippingRatesTable();
 };
 function applyShippingCollapse(type){
-  const box=document.getElementById(type==="home"?"shippingRatesBodyHome":"shippingRatesBodyOffice");
-  const btn=document.getElementById(type==="home"?"shippingMoreHome":"shippingMoreOffice");
+  const box=document.getElementById(SHIPPING_IDS[type][0]);
+  const btn=document.getElementById(SHIPPING_IDS[type][1]);
   if(!box||!btn)return;
   const rows=Array.from(box.querySelectorAll(".shipping-rate-row"));
   const expanded=shippingExpanded[type];
@@ -418,6 +421,8 @@ window.toggleShippingMore=function(type){
   applyShippingCollapse(type);
 };
 let shippingRatesData={};
+// الأسعار الخاصة (settings/shipping -> special): لكل ولاية {mode:""|"price"|"free", price, scope:"all"|"home"|"office"}
+let shippingSpecialData={};
 function shippingRateCode(i){return String(i+1).padStart(2,"0");}
 function buildDefaultShippingRates(){
   const out={};
@@ -445,6 +450,17 @@ window.bazarLoadShippingRates=async function(force=false){
       if(!shippingRatesData[code].homeCompany) shippingRatesData[code].homeCompany=defaults[code].homeCompany;
       if(!shippingRatesData[code].officeCompany) shippingRatesData[code].officeCompany=defaults[code].officeCompany;
     });
+    const special=remote.special||{};
+    shippingSpecialData={};
+    wilayas.forEach((name,i)=>{
+      const code=shippingRateCode(i);
+      const sp=special[code]||{};
+      shippingSpecialData[code]={
+        mode:(sp.mode==="price"||sp.mode==="free")?sp.mode:"",
+        price:(sp.price===""||sp.price==null)?"":Number(sp.price),
+        scope:(sp.scope==="home"||sp.scope==="office")?sp.scope:"all"
+      };
+    });
     shippingRatesLoaded=true;
     renderShippingRatesTable();
   }catch(e){
@@ -458,7 +474,30 @@ window.bazarLoadShippingRates=async function(force=false){
 function renderShippingRatesTable(){
   const boxHome=document.getElementById("shippingRatesBodyHome");
   const boxOffice=document.getElementById("shippingRatesBodyOffice");
+  const boxSpecial=document.getElementById("shippingRatesBodySpecial");
   if(!boxHome||!boxOffice)return;
+  if(boxSpecial){
+    boxSpecial.innerHTML=wilayas.map((name,i)=>{
+      const code=shippingRateCode(i);
+      const sp=shippingSpecialData[code]||{mode:"",price:"",scope:"all"};
+      return `<div class="shipping-rate-row cols-special${sp.mode?" is-special":""}" data-name="${escapeAttr(name)}" data-code="${code}">
+      <div class="src-cell src-num">${code}</div>
+      <div class="src-cell src-name">${escapeAttr(name)}</div>
+      <div class="src-cell"><select data-field="specialMode" data-code="${code}" onchange="window.onSpecialModeChange(this)">
+        <option value="" ${sp.mode===""?"selected":""}>بدون (السعر العادي)</option>
+        <option value="price" ${sp.mode==="price"?"selected":""}>💰 سعر خاص</option>
+        <option value="free" ${sp.mode==="free"?"selected":""}>🎁 توصيل مجاني</option>
+      </select></div>
+      <div class="src-cell"><input type="number" min="0" step="50" data-field="specialPrice" data-code="${code}" value="${sp.mode==="price"?escapeAttr(sp.price):""}" placeholder="دج" ${sp.mode==="price"?"":"disabled"}></div>
+      <div class="src-cell"><select data-field="specialScope" data-code="${code}" ${sp.mode?"":"disabled"}>
+        <option value="all" ${sp.scope==="all"?"selected":""}>الكل (دار + مكتب)</option>
+        <option value="home" ${sp.scope==="home"?"selected":""}>باب الدار فقط</option>
+        <option value="office" ${sp.scope==="office"?"selected":""}>المكتب فقط</option>
+      </select></div>
+    </div>`;
+    }).join("");
+    updateSpecialCount();
+  }
   boxHome.innerHTML=wilayas.map((name,i)=>{
     const code=shippingRateCode(i);
     const r=shippingRatesData[code]||{home:"",homeCompany:"",duration:""};
@@ -493,7 +532,26 @@ function renderShippingRatesTable(){
   }).join("");
   applyShippingCollapse("home");
   applyShippingCollapse("office");
+  applyShippingCollapse("special");
 }
+function updateSpecialCount(){
+  const el=document.getElementById("shippingSpecialCount");
+  if(!el)return;
+  let n=0;
+  document.querySelectorAll('#shippingRatesBodySpecial select[data-field="specialMode"]').forEach(sel=>{if(sel.value)n++;});
+  el.textContent=n+" مفعّلة";
+}
+window.onSpecialModeChange=function(sel){
+  const row=sel.closest(".shipping-rate-row");
+  if(!row)return;
+  const mode=sel.value;
+  const price=row.querySelector('[data-field="specialPrice"]');
+  const scope=row.querySelector('[data-field="specialScope"]');
+  if(price){price.disabled=mode!=="price";if(mode!=="price")price.value="";else price.focus();}
+  if(scope)scope.disabled=!mode;
+  row.classList.toggle("is-special",!!mode);
+  updateSpecialCount();
+};
 window.filterShippingRatesTable=function(){
   const q=(document.getElementById("shippingRatesSearch")?.value||"").trim().toLowerCase();
   document.querySelectorAll(".shipping-rate-row").forEach(el=>{
@@ -504,9 +562,11 @@ window.filterShippingRatesTable=function(){
     document.querySelectorAll(".shipping-rate-row").forEach(el=>el.classList.remove("row-more-hidden"));
     document.getElementById("shippingMoreHome").style.display="none";
     document.getElementById("shippingMoreOffice").style.display="none";
+    document.getElementById("shippingMoreSpecial").style.display="none";
   }else{
     applyShippingCollapse("home");
     applyShippingCollapse("office");
+    applyShippingCollapse("special");
   }
 };
 window.applyBulkShippingCompany=function(type){
@@ -563,7 +623,23 @@ window.saveShippingRates=async function(){
         officeCompany
       };
     });
-    const payload={rates,prices,updatedAt:window.bazarServerTimestamp()};
+    // الأسعار الخاصة: نكتب كل الولايات صراحةً (حتى mode:"") لأن merge:true يدمج الخرائط ولا يحذف المفاتيح القديمة
+    const special={};
+    document.querySelectorAll('#shippingRatesBodySpecial .shipping-rate-row').forEach(row=>{
+      const code=row.dataset.code;
+      const mode=row.querySelector('[data-field="specialMode"]').value;
+      const priceRaw=row.querySelector('[data-field="specialPrice"]').value;
+      const scope=row.querySelector('[data-field="specialScope"]').value||"all";
+      if(mode==="price"){
+        if(priceRaw===""||!(Number(priceRaw)>=0)) throw new Error("أدخل السعر الخاص للولاية رقم "+code+" أو غيّر نوعها.");
+        special[code]={mode:"price",price:Number(priceRaw),scope};
+      }else if(mode==="free"){
+        special[code]={mode:"free",price:0,scope};
+      }else{
+        special[code]={mode:"",price:"",scope:"all"};
+      }
+    });
+    const payload={rates,prices,special,updatedAt:window.bazarServerTimestamp()};
     await window.bazarSetDoc(window.bazarDoc(window.bazarDb,"settings","shipping"),payload,{merge:true});
     // تحقّق فعلي: نعيد قراءة الوثيقة من القاعدة للتأكد أن التغييرات وصلت فعلاً وليست محجوبة بصمت.
     // ⚠️ لا نقارن عبر JSON.stringify مباشرة: Firestore لا يضمن ترتيب حقول الخريطة (map)
@@ -584,6 +660,7 @@ window.saveShippingRates=async function(){
       verified = sampleCode ? sameRate(saved[sampleCode],rates[sampleCode]) : true;
     }catch(verifyErr){console.error("verify failed",verifyErr);}
     shippingRatesData=rates;
+    shippingSpecialData=special;
     if(verified){
       setStatus("✅ تم حفظ أسعار التوصيل والتحقق من وصولها للقاعدة — ستظهر فورًا في المتجر.","ok");
     }else{
