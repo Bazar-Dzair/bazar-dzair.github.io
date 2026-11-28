@@ -543,18 +543,6 @@ const shippingPrices={"01":1000,"02":600,"03":800,"04":600,"05":600,"06":600,"07
 const legacyOfficeShippingPrices={"01":500,"02":350,"03":450,"04":350,"05":350,"06":350,"07":450,"08":500,"09":450,"10":350,"11":700,"12":350,"13":350,"14":350,"15":350,"16":300,"17":450,"18":350,"19":350,"20":350,"21":350,"22":350,"23":350,"24":400,"25":350,"26":300,"27":400,"28":400,"29":350,"30":450,"31":350,"32":500,"33":700,"34":350,"35":250,"36":400,"37":650,"38":350,"39":450,"40":400,"41":400,"42":250,"43":400,"44":300,"45":450,"46":350,"47":450,"48":350,"49":650,"50":"","51":450,"52":600,"53":700,"54":"","55":450,"56":"","57":500,"58":500};
 // أسعار وشركات التوصيل الكاملة (منزل + مكتب) كما تُحفظ من لوحة التحكم settings/shipping -> rates
 let shippingRatesData={};
-// الأسعار الخاصة (settings/shipping -> special): {code:{mode:"price"|"free",price,scope:"all"|"home"|"office"}}
-let shippingSpecialData={};
-function specialShipPrice(w,type){
-  const sp=shippingSpecialData&&shippingSpecialData[w];
-  if(!sp||(sp.mode!=="price"&&sp.mode!=="free"))return null;
-  if(sp.scope==="home"&&type!=="home")return null;
-  if(sp.scope==="office"&&type!=="office")return null;
-  if(sp.mode==="free")return 0;
-  const n=Number(sp.price);
-  return(sp.price===""||sp.price==null||!(n>=0))?null:n;
-}
-function shipMoney(n){return Number(n)===0?(document.documentElement.lang==="fr"?"Gratuite":"مجاني"):money(n);}
 let selectedDeliveryType=null;
 const carrierLabels={dhd:"DHD Express",noest:"Noest Express","48hr":"48HR Express"};
 function carrierCodes(v){return String(v||"").split(",").map(s=>s.trim()).filter(Boolean);}
@@ -596,14 +584,14 @@ function computeDeliveryOptions(w){
   else if(shippingPrices[w]!=null){homePrice=shippingPrices[w];}
   if(methods.includes("home") && homePrice!=null){
     const av=computeAvail(combinedProductCarriers("shippingHome"),homeCompanyStr);
-    if(av.available){const sp=specialShipPrice(w,"home");opts.home={price:sp!=null?sp:homePrice,codes:av.codes};}
+    if(av.available) opts.home={price:homePrice,codes:av.codes};
   }
   let officePrice=null,officeCompanyStr="";
   if(rate){officePrice=(rate.office===""||rate.office==null)?null:Number(rate.office);officeCompanyStr=rate.officeCompany||"";}
   if(officePrice==null && legacyOfficeShippingPrices[w]!=null && legacyOfficeShippingPrices[w]!==""){officePrice=legacyOfficeShippingPrices[w];officeCompanyStr=officeCompanyStr||"dhd";}
   if(methods.includes("office") && officePrice!=null){
     const av=computeAvail(combinedProductCarriers("shippingOffice"),officeCompanyStr);
-    if(av.available){const sp=specialShipPrice(w,"office");opts.office={price:sp!=null?sp:officePrice,codes:av.codes};}
+    if(av.available) opts.office={price:officePrice,codes:av.codes};
   }
   return opts;
 }
@@ -618,7 +606,7 @@ function renderDeliveryOptions(opts){
     const o=opts[k];
     const label=k==="home"?BazarI18n.t("delivery_home_label"):BazarI18n.t("delivery_office_label");
     const carrierNames=o.codes.map(c=>carrierLabels[c]||c).join(" + ");
-    return `<div class="delivery-opt ${selectedDeliveryType===k?"active":""}" onclick="selectDeliveryType('${k}')"><span>${label} — ${shipMoney(o.price)}</span>${carrierNames?`<span class="small">(${carrierNames})</span>`:""}</div>`;
+    return `<div class="delivery-opt ${selectedDeliveryType===k?"active":""}" onclick="selectDeliveryType('${k}')"><span>${label} — ${money(o.price)}</span>${carrierNames?`<span class="small">(${carrierNames})</span>`:""}</div>`;
   }).join("");
 }
 window.selectDeliveryType=function(k){selectedDeliveryType=k;updateTotals();};
@@ -925,7 +913,6 @@ async function loadFastSettings(){
       const d=firestoreDocData(shipping.value);
       if(d.prices) Object.keys(shippingPrices).forEach(k=>{if(Object.prototype.hasOwnProperty.call(d.prices,k)) shippingPrices[k]=d.prices[k];});
       if(d.rates) shippingRatesData=d.rates;
-      if(d.special) shippingSpecialData=d.special;
       if(document.getElementById("wilaya")) updateTotals();
     }
     if(site.status==="fulfilled"){
@@ -1805,7 +1792,7 @@ function updateTotals(){
  const chosen=selectedDeliveryType&&opts[selectedDeliveryType]?opts[selectedDeliveryType]:null;
  if(!chosen){document.getElementById("shipNote").textContent=BazarI18n.t("ship_unavailable_now");return}
  const s=chosen.price;
- document.getElementById("shipNote").textContent=BazarI18n.t("ship_price_prefix")+shipMoney(s);document.getElementById("sumShip").textContent=shipMoney(s);document.getElementById("sumTotal").textContent=money(t+s);
+ document.getElementById("shipNote").textContent=BazarI18n.t("ship_price_prefix")+money(s);document.getElementById("sumShip").textContent=money(s);document.getElementById("sumTotal").textContent=money(t+s);
 }
 function showHome(e){
   if(e)e.preventDefault();
