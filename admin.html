@@ -22,7 +22,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="admin-style.css?v=2c51db75" rel="stylesheet"/>
+<link href="admin-style.css?v=a1793e6d" rel="stylesheet"/>
 <style>/* أيقونات SVG للتصميم الجديد */.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}.nav-item .i,.logout-side .i,.store-mini .i{width:19px;height:19px}.nav-item,.logout-side,.store-mini{display:flex;align-items:center;gap:10px}.dash-stat-icon,.dash-hero-metric-ic,.dash-quick button span{display:inline-flex;align-items:center;justify-content:center}.dash-stat-icon .i{width:20px;height:20px}.dash-hero-metric .dash-hero-metric-ic{display:grid;place-items:center}.dash-hero-metric-ic .i{width:22px;height:22px}.dash-quick button span .i{width:19px;height:19px}.orange-btn,.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}.dash-panel-head h2,.dash-section-title{display:flex;align-items:center;gap:8px}.dash-panel-head h2 .i,.dash-section-title .i{color:#c2410c}.tips-rocket{display:flex;align-items:center;justify-content:center}.tips-rocket .i{width:28px;height:28px}.dash-hero-kicker{display:flex;align-items:center;gap:6px}</style>
 <!-- tokens.css يُحمَّل بعد الـ CSS الداخلي عمدًا حتى تطغى قيمه على :root أعلاه -->
 <link href="tokens.css?v=6482079b" rel="stylesheet"/>
@@ -166,6 +166,21 @@
 <button class="multi-select-btn" onclick="toggleMultiSelect(this)" type="button">اختر شركة</button>
 <div class="multi-select-menu" id="shippingOfficeMenu"></div>
 </div>
+</div>
+<div class="ps-box" id="productShipSpecial">
+<label for="psMode">⭐ سعر توصيل خاص بهذا المنتج</label>
+<select id="psMode" onchange="window.updateProductSpecialUI()">
+<option value="">عادي — حسب أسعار الولايات</option>
+<option value="free">🎁 توصيل مجاني لكل الولايات</option>
+<option value="price">💰 سعر ثابت لكل الولايات</option>
+<option value="wilaya">📍 سعر خاص لولايات محددة</option>
+</select>
+<div class="ps-price hidden" id="psPriceWrap"><input id="psPrice" min="0" placeholder="سعر التوصيل بالدج مثال: 400" step="50" type="number"/></div>
+<div class="ps-wilaya hidden" id="psWilayaWrap">
+<div id="psWilayaRows"></div>
+<button class="gray" onclick="window.psAddWilayaRow()" type="button">＋ إضافة ولاية</button>
+</div>
+<small class="hint">يتغلّب على أسعار الولايات العادية والخاصة فقط لهذا المنتج، ويُطبَّق على طريقة التوصيل المختارة أعلاه. الولايات غير المحددة تبقى بسعرها العادي.</small>
 </div>
 </div></div><div class="pf-subsection pf-descriptions"><div class="pf-section-head"><h2>وصف المنتج</h2><p>اكتب وصفاً واضحاً بالعربية والفرنسية عند الحاجة</p></div><div class="pf-description-grid"><div class="product-desc-half pf-description-field"><label>الوصف</label><textarea id="description" placeholder="اكتب وصفًا واضحًا للمنتج..."></textarea></div><div class="product-desc-half pf-description-field"><label>الوصف بالفرنسية (اختياري)</label><textarea id="description_fr" placeholder="Texte descriptif en français (facultatif)..."></textarea><small class="hint">إذا تركته فارغًا، يظهر الوصف العربي للزبون الفرنسي أيضًا.</small></div></div></div></section><section class="pf-section pf-group" data-group="03"><div class="pf-group-heading"><span class="pf-group-number">03</span><div><h2>خصائص المنتج وصوره</h2><p>الألوان والمقاسات والصور المتاحة</p></div></div><div class="pf-subsection pf-variants"><div class="pf-section-head"><h2>الألوان والمقاسات</h2><p>أضف الخيارات المتوفرة ليختارها الزبون قبل الطلب</p></div><div class="full variant-section pf-variants-inner">
 <div class="display-options-title"><b>🎨 الألوان والقياسات <span class="field-optional">اختياري</span></b><small>أضف الألوان أو القياسات المتوفرة ليختارها الزبون في صفحة المنتج قبل الطلب. اتركها فارغة إن كان المنتج لا يحتاجها.</small></div>
@@ -418,7 +433,7 @@
 <div class="modal hidden" id="settingsModal"><div class="modal-card"><button class="modal-close" onclick="closeSetting()">×</button><div class="modal-icon" id="settingModalIcon">⚙</div><h2 id="settingModalTitle">الإعداد</h2><p class="modal-desc" id="settingModalDesc"></p><div id="settingModalBody"></div><div class="modal-actions"><button class="green" onclick="saveSetting()">💾 حفظ الإعدادات</button><button class="gray" onclick="closeSetting()">إلغاء</button></div></div></div>
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
-<script src="admin-init.js?v=d26d5ad3"></script>
+<script src="admin-init.js?v=708c1124"></script>
 <script src="admin-app.js?v=22679c9c" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
