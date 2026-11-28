@@ -331,9 +331,6 @@
 .shipping-rates-head,.shipping-rate-row{display:grid;gap:0;align-items:center}
 .shipping-rates-head.cols-home,.shipping-rate-row.cols-home{min-width:820px;grid-template-columns:55px 1fr 130px 220px 150px}
 .shipping-rates-head.cols-office,.shipping-rate-row.cols-office{min-width:640px;grid-template-columns:55px 1fr 150px 200px}
-.shipping-rates-head.cols-special,.shipping-rate-row.cols-special{min-width:760px;grid-template-columns:55px 1fr 170px 150px 170px}
-.shipping-rate-row.is-special{background:#fffaf2}
-.shipping-rate-row input:disabled{background:#f3f4f6;color:#9aa3ae;cursor:not-allowed}
 .shipping-rates-head{background:#f8fafc;padding:0 14px;min-height:48px;color:#667085;font-size:11px;font-weight:800;border-bottom:1px solid #e5e9ef}
 .shipping-rates-head>div{text-align:center;padding:0 6px}
 .shipping-rates-head>div:nth-child(2){text-align:right}
@@ -591,12 +588,3 @@ button,input,select,textarea{font-family:inherit}
   .dash-quick{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* ===== نهاية Admin Design v2 ===== */
-
-.ps-box{margin-top:16px;padding:12px;border:1px dashed #f0c79a;border-radius:12px;background:#fffaf2}
-.ps-box>label{display:block;font-weight:800;margin-bottom:8px}
-.ps-box select,.ps-box input{width:100%;padding:11px;border:1px solid #dfe3e8;border-radius:10px;background:#fff;font-size:13px}
-.ps-price,.ps-wilaya{margin-top:10px}
-.ps-row{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:6px;margin-bottom:8px;align-items:center}
-.ps-row .ps-del{border:0;background:#fee2e2;color:#b91c1c;border-radius:8px;padding:9px 11px;font-weight:800}
-.ps-row input:disabled{background:#f3f4f6;cursor:not-allowed}
-@media(max-width:560px){.ps-row{grid-template-columns:1fr 1fr}.ps-row .ps-wsel{grid-column:1/-1}.ps-row .ps-del{justify-self:end}}

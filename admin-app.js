@@ -242,68 +242,6 @@ function setDeliveryMethod(method){
   window.updateDeliveryMethodUI();
 }
 window.updateDeliveryMethodUI();
-// ===== سعر توصيل خاص بالمنتج (shippingSpecial): mode = ""|"free"|"price"|"wilaya" =====
-// free = مجاني لكل الولايات، price = سعر ثابت لكل الولايات، wilaya = أسعار/مجاني لولايات محددة (perWilaya).
-const psModeSel=document.getElementById("psMode");
-const psPriceInput=document.getElementById("psPrice");
-const psRowsBox=document.getElementById("psWilayaRows");
-window.updateProductSpecialUI=function(){
-  const m=psModeSel?psModeSel.value:"";
-  document.getElementById("psPriceWrap")?.classList.toggle("hidden",m!=="price");
-  document.getElementById("psWilayaWrap")?.classList.toggle("hidden",m!=="wilaya");
-  if(m==="wilaya"&&psRowsBox&&!psRowsBox.children.length) window.psAddWilayaRow();
-};
-window.psAddWilayaRow=function(code,kind,price){
-  if(!psRowsBox)return;
-  const row=document.createElement("div");
-  row.className="ps-row";
-  const opts=wilayas.map((name,i)=>{const c=shippingRateCode(i);return `<option value="${c}" ${c===code?"selected":""}>${c} - ${escapeAttr(name)}</option>`;}).join("");
-  row.innerHTML=`<select class="ps-wsel" data-ps="code"><option value="">اختر الولاية</option>${opts}</select>
-    <select data-ps="kind" onchange="this.closest('.ps-row').querySelector('[data-ps=price]').disabled=this.value==='free'"><option value="price" ${kind!=="free"?"selected":""}>💰 سعر</option><option value="free" ${kind==="free"?"selected":""}>🎁 مجاني</option></select>
-    <input data-ps="price" type="number" min="0" step="50" placeholder="دج" value="${kind==="free"||price==null?"":escapeAttr(price)}" ${kind==="free"?"disabled":""}>
-    <button class="ps-del" type="button" onclick="this.closest('.ps-row').remove()">✕</button>`;
-  psRowsBox.appendChild(row);
-};
-function setProductSpecial(sp){
-  sp=sp&&typeof sp==="object"?sp:{};
-  const mode=["free","price","wilaya"].includes(sp.mode)?sp.mode:"";
-  if(psModeSel)psModeSel.value=mode;
-  if(psPriceInput)psPriceInput.value=mode==="price"&&sp.price!=null?sp.price:"";
-  if(psRowsBox){
-    psRowsBox.innerHTML="";
-    if(mode==="wilaya"&&sp.perWilaya&&typeof sp.perWilaya==="object"){
-      Object.keys(sp.perWilaya).sort().forEach(c=>{const w=sp.perWilaya[c]||{};window.psAddWilayaRow(c,w.mode==="free"?"free":"price",w.price);});
-    }
-  }
-  window.updateProductSpecialUI();
-}
-// يعيد {value} أو {error}
-function collectProductSpecial(){
-  const mode=psModeSel?psModeSel.value:"";
-  if(mode==="free")return{value:{mode:"free"}};
-  if(mode==="price"){
-    const v=psPriceInput?psPriceInput.value:"";
-    if(v===""||!(Number(v)>=0))return{error:"أدخل سعر التوصيل الثابت لهذا المنتج."};
-    return{value:{mode:"price",price:Number(v)}};
-  }
-  if(mode==="wilaya"){
-    const per={};
-    for(const row of psRowsBox.querySelectorAll(".ps-row")){
-      const code=row.querySelector('[data-ps="code"]').value;
-      const kind=row.querySelector('[data-ps="kind"]').value;
-      const pv=row.querySelector('[data-ps="price"]').value;
-      if(!code)continue;
-      if(kind==="free")per[code]={mode:"free",price:0};
-      else{
-        if(pv===""||!(Number(pv)>=0))return{error:"أدخل سعر التوصيل للولاية رقم "+code+" أو اجعلها مجانية."};
-        per[code]={mode:"price",price:Number(pv)};
-      }
-    }
-    if(!Object.keys(per).length)return{error:"أضف ولاية واحدة على الأقل للسعر الخاص، أو غيّر النوع."};
-    return{value:{mode:"wilaya",perWilaya:per}};
-  }
-  return{value:{mode:""}};
-}
 function setMultiSelectValue(wrap,val){
   if(!wrap)return;
   const codes=new Set(String(val||"").split(",").map(v=>v.trim()).filter(Boolean));
@@ -2552,8 +2490,6 @@ window.save=async()=>{
  try{
   const currentPrice=Number(priceInput?.value||0);
   const enteredOldPrice=Number(oldPriceInput?.value||0);
-  const productSpecial=collectProductSpecial();
-  if(productSpecial.error){show(productSpecial.error,"err");return;}
   let data={
     name:nameInput?.value.trim()||"",
     name_fr:nameFrInput?.value.trim()||"",
@@ -2577,7 +2513,6 @@ window.save=async()=>{
     deliveryMethod:currentDeliveryMethod(),
     shippingHome:currentDeliveryMethod()==="home"?(shippingHomeSelect?.dataset.value||""):"",
     shippingOffice:currentDeliveryMethod()==="office"?(shippingOfficeSelect?.dataset.value||""):"",
-    shippingSpecial:productSpecial.value||{mode:""},
     image:"",
     images:[],
     updatedAt:serverTimestamp()
@@ -2683,7 +2618,6 @@ window.editProduct=id=>{
  setMultiSelectValue(shippingOfficeSelect,p.shippingOffice||"");
  // منتجات قديمة بدون طريقة توصيل محفوظة: نخمّن الطريقة من البيانات الموجودة حتى لا تتعطل عند التعديل.
  setDeliveryMethod(p.deliveryMethod||((!p.shippingHome&&p.shippingOffice)?"office":"home"));
- setProductSpecial(p.shippingSpecial);
  document.getElementById("backToProductsBtn")?.classList.remove("hidden");
  try{sessionStorage.setItem("bazarAdminView","product");sessionStorage.setItem("bazarEditingProduct",id);}catch(e){}
  showView("product",document.querySelector('.nav-item[data-view="product"]'),false);
@@ -2735,7 +2669,6 @@ window.resetForm=()=>{
  setMultiSelectValue(shippingHomeSelect,"");
  setMultiSelectValue(shippingOfficeSelect,"");
  setDeliveryMethod("home");
- setProductSpecial(null);
  document.getElementById("backToProductsBtn")?.classList.add("hidden");
  try{sessionStorage.removeItem("bazarEditingProduct");}catch(e){}
  renderSelectedImages();
