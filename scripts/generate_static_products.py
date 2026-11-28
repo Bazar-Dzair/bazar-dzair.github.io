@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, re, html, unicodedata, urllib.error, urllib.parse, urllib.request
+import json, re, html, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
@@ -53,13 +53,40 @@ def ld_dumps(obj):
     return json.dumps(obj,ensure_ascii=False).replace('</','<\\/').replace('<!--','<\\u0021--')
 
 
+def fetch_json(req, tries=5):
+    """طلب HTTP يعيد JSON مع إعادة محاولة ذكية.
+    429 (Too Many Requests / نفاد حصة Firestore) و5xx وأخطاء الشبكة المؤقتة: ننتظر (Retry-After إن وُجد، وإلا
+    10/30/60/120 ثانية) ثم نعيد المحاولة بدل الفشل من أول مرة. 404 وبقية أخطاء 4xx تُرفع فورًا (يتولاها المستدعي)."""
+    delays=[10,30,60,120]
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code!=429 and e.code<500: raise
+            if i==tries-1:
+                try: body=e.read().decode('utf-8','replace')[:300]
+                except Exception: body=''
+                print(f'Firestore returned HTTP {e.code} after {tries} attempts. {body}')
+                if e.code==429:
+                    print('⚠️ غالبًا نفدت حصة القراءة اليومية لـ Firestore (Spark = 50,000 قراءة/يوم). تتجدد يوميًا؛ راجع Firebase Console → Usage.')
+                raise
+            wait=delays[min(i,len(delays)-1)]
+            ra=e.headers.get('Retry-After') if e.headers else None
+            if ra and ra.isdigit(): wait=min(int(ra),180)
+            print(f'HTTP {e.code} from Firestore — retry {i+1}/{tries-1} in {wait}s')
+            time.sleep(wait)
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if i==tries-1: raise
+            print(f'Network error ({e}) — retry {i+1}/{tries-1}'); time.sleep(delays[min(i,len(delays)-1)])
+
+
 def collection(name):
     out=[]; token=None
     while True:
         q={'pageSize':'1000'}
         if token: q['pageToken']=token
         req=urllib.request.Request(BASE+'/'+name+'?'+urllib.parse.urlencode(q),headers={'Accept':'application/json'})
-        with urllib.request.urlopen(req,timeout=30) as r: data=json.load(r)
+        data=fetch_json(req)
         for doc in data.get('documents',[]):
             fields=doc.get('fields',{})
             out.append({k:value(v) for k,v in fields.items()}|{'_id':doc['name'].rsplit('/',1)[-1]})
@@ -78,7 +105,7 @@ def get_document(path):
     لا نرفع استثناءً حتى لا يفشل توليد كامل الموقع بسبب وثيقة اختيارية."""
     try:
         req=urllib.request.Request(BASE+'/'+path,headers={'Accept':'application/json'})
-        with urllib.request.urlopen(req,timeout=30) as r: data=json.load(r)
+        data=fetch_json(req)
         return {k:value(v) for k,v in data.get('fields',{}).items()}
     except urllib.error.HTTPError as e:
         if e.code==404: return {}
@@ -122,7 +149,7 @@ def collection_where_eq(name, field, val):
                 data=json.dumps(body).encode('utf-8'),
                 headers={'Content-Type':'application/json','Accept':'application/json'},
             )
-            with urllib.request.urlopen(req,timeout=30) as r: data=json.load(r)
+            data=fetch_json(req)
             got=0
             for item in data:
                 doc=item.get('document')
