@@ -167,6 +167,21 @@
 <div class="multi-select-menu" id="shippingOfficeMenu"></div>
 </div>
 </div>
+<div class="ps-box" id="productShipSpecial">
+<label for="psMode">⭐ سعر توصيل خاص بهذا المنتج</label>
+<select id="psMode" onchange="window.updateProductSpecialUI()">
+<option value="">عادي — حسب أسعار الولايات</option>
+<option value="free">🎁 توصيل مجاني لكل الولايات</option>
+<option value="price">💰 سعر ثابت لكل الولايات</option>
+<option value="wilaya">📍 سعر خاص لولايات محددة</option>
+</select>
+<div class="ps-price hidden" id="psPriceWrap"><input id="psPrice" min="0" placeholder="سعر التوصيل بالدج مثال: 400" step="50" type="number"/></div>
+<div class="ps-wilaya hidden" id="psWilayaWrap">
+<div id="psWilayaRows"></div>
+<button class="gray" onclick="window.psAddWilayaRow()" type="button">＋ إضافة ولاية</button>
+</div>
+<small class="hint">يتغلّب على أسعار الولايات العادية والخاصة فقط لهذا المنتج، ويُطبَّق على طريقة التوصيل المختارة أعلاه. الولايات غير المحددة تبقى بسعرها العادي.</small>
+</div>
 </div></div><div class="pf-subsection pf-descriptions"><div class="pf-section-head"><h2>وصف المنتج</h2><p>اكتب وصفاً واضحاً بالعربية والفرنسية عند الحاجة</p></div><div class="pf-description-grid"><div class="product-desc-half pf-description-field"><label>الوصف</label><textarea id="description" placeholder="اكتب وصفًا واضحًا للمنتج..."></textarea></div><div class="product-desc-half pf-description-field"><label>الوصف بالفرنسية (اختياري)</label><textarea id="description_fr" placeholder="Texte descriptif en français (facultatif)..."></textarea><small class="hint">إذا تركته فارغًا، يظهر الوصف العربي للزبون الفرنسي أيضًا.</small></div></div></div></section><section class="pf-section pf-group" data-group="03"><div class="pf-group-heading"><span class="pf-group-number">03</span><div><h2>خصائص المنتج وصوره</h2><p>الألوان والمقاسات والصور المتاحة</p></div></div><div class="pf-subsection pf-variants"><div class="pf-section-head"><h2>الألوان والمقاسات</h2><p>أضف الخيارات المتوفرة ليختارها الزبون قبل الطلب</p></div><div class="full variant-section pf-variants-inner">
 <div class="display-options-title"><b>🎨 الألوان والقياسات <span class="field-optional">اختياري</span></b><small>أضف الألوان أو القياسات المتوفرة ليختارها الزبون في صفحة المنتج قبل الطلب. اتركها فارغة إن كان المنتج لا يحتاجها.</small></div>
 <div class="variant-block">
@@ -355,6 +370,7 @@
 <div class="shipping-type-toggle">
 <div class="shipping-type-card" id="shippingTabOffice" onclick="window.switchShippingTab('office')"><span class="st-left"><span class="st-icon">🏢</span> توصيل للمكتب</span><span class="st-count">58 ولاية</span></div>
 <div class="shipping-type-card active" id="shippingTabHome" onclick="window.switchShippingTab('home')"><span class="st-left"><span class="st-icon">🏠</span> توصيل باب دار</span><span class="st-count">58 ولاية</span></div>
+<div class="shipping-type-card" id="shippingTabSpecial" onclick="window.switchShippingTab('special')"><span class="st-left"><span class="st-icon">⭐</span> أسعار خاصة</span><span class="st-count" id="shippingSpecialCount">0 مفعّلة</span></div>
 </div>
 <div class="shipping-rates-toolbar">
 <div class="search-wrap"><span class="search-ic">🔎</span><input id="shippingRatesSearch" oninput="filterShippingRatesTable()" placeholder="ابحث عن ولاية بالاسم أو الرقم..."/></div>
@@ -395,6 +411,15 @@
 <div id="shippingRatesBodyOffice"><div class="empty-card">⏳ جاري تحميل الأسعار...</div></div>
 </div>
 <button class="shipping-more-btn" id="shippingMoreOffice" onclick="window.toggleShippingMore('office')" style="display:none" type="button">▼ عرض المزيد</button>
+</div>
+<div class="shipping-rates-section hidden" id="shippingSectionSpecial">
+<h2 class="shipping-rates-section-title">⭐ أسعار التوصيل الخاصة <small style="font-weight:600;color:#8b94a1;font-size:11px">(تتغلّب على السعر العادي)</small></h2>
+<p class="hint" style="margin:0 0 10px">لأي ولاية: اختر «سعر خاص» وحدد المبلغ، أو «توصيل مجاني». عند اختيار «بدون» يُستعمل السعر العادي. السعر الخاص يُطبَّق فقط على طرق التوصيل المتوفرة أصلاً لتلك الولاية.</p>
+<div class="shipping-rates-panel">
+<div class="shipping-rates-head cols-special"><div>رقم</div><div>الولاية</div><div>النوع</div><div>السعر الخاص (دج)</div><div>ينطبق على</div></div>
+<div id="shippingRatesBodySpecial"><div class="empty-card">⏳ جاري تحميل الأسعار...</div></div>
+</div>
+<button class="shipping-more-btn" id="shippingMoreSpecial" onclick="window.toggleShippingMore('special')" style="display:none" type="button">▼ عرض المزيد</button>
 </div>
 </div>
 </section>
