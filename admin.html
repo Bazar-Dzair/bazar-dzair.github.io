@@ -152,6 +152,7 @@
 <div class="delivery-method-toggle">
 <label class="delivery-method-opt"><input checked="" id="deliveryMethodHome" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="home"/><span>🏠 توصيل باب دار</span></label>
 <label class="delivery-method-opt"><input id="deliveryMethodOffice" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="office"/><span>🏤 توصيل للمكتب</span></label>
+<label class="delivery-method-opt delivery-method-opt-special"><input id="deliveryMethodSpecial" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="special"/><span>⭐ سعر توصيل خاص</span></label>
 </div>
 <div id="deliveryMethodHomeFields" style="margin-top:12px">
 <label>شركات التوصيل — باب الدار</label>
@@ -167,12 +168,11 @@
 <div class="multi-select-menu" id="shippingOfficeMenu"></div>
 </div>
 </div>
-<div class="ps-box" id="productShipSpecial">
-<label for="psMode">⭐ سعر توصيل خاص بهذا المنتج</label>
+<div class="ps-box" id="deliveryMethodSpecialFields" style="margin-top:12px;display:none">
+<label for="psMode">⭐ نوع السعر الخاص لهذا المنتج</label>
 <select id="psMode" onchange="window.updateProductSpecialUI()">
-<option value="">عادي — حسب أسعار الولايات</option>
-<option value="free">🎁 توصيل مجاني لكل الولايات</option>
 <option value="price">💰 سعر ثابت لكل الولايات</option>
+<option value="free">🎁 توصيل مجاني لكل الولايات</option>
 <option value="wilaya">📍 سعر خاص لولايات محددة</option>
 </select>
 <div class="ps-price hidden" id="psPriceWrap"><input id="psPrice" min="0" placeholder="سعر التوصيل بالدج مثال: 400" step="50" type="number"/></div>
@@ -180,7 +180,7 @@
 <div id="psWilayaRows"></div>
 <button class="gray" onclick="window.psAddWilayaRow()" type="button">＋ إضافة ولاية</button>
 </div>
-<small class="hint">يتغلّب على أسعار الولايات العادية والخاصة فقط لهذا المنتج، ويُطبَّق على طريقة التوصيل المختارة أعلاه. الولايات غير المحددة تبقى بسعرها العادي.</small>
+<small class="hint">عند اختيار هذه الطريقة يرى الزبون في صفحة المنتج والسلة خيار «⭐ توصيل خاص» بالسعر الذي تحدده هنا بدل «باب الدار / المكتب». في وضع «ولايات محددة» تبقى الولايات غير المحددة بأسعارها العادية (باب الدار / المكتب).</small>
 </div>
 </div></div><div class="pf-subsection pf-descriptions"><div class="pf-section-head"><h2>وصف المنتج</h2><p>اكتب وصفاً واضحاً بالعربية والفرنسية عند الحاجة</p></div><div class="pf-description-grid"><div class="product-desc-half pf-description-field"><label>الوصف</label><textarea id="description" placeholder="اكتب وصفًا واضحًا للمنتج..."></textarea></div><div class="product-desc-half pf-description-field"><label>الوصف بالفرنسية (اختياري)</label><textarea id="description_fr" placeholder="Texte descriptif en français (facultatif)..."></textarea><small class="hint">إذا تركته فارغًا، يظهر الوصف العربي للزبون الفرنسي أيضًا.</small></div></div></div></section><section class="pf-section pf-group" data-group="03"><div class="pf-group-heading"><span class="pf-group-number">03</span><div><h2>خصائص المنتج وصوره</h2><p>الألوان والمقاسات والصور المتاحة</p></div></div><div class="pf-subsection pf-variants"><div class="pf-section-head"><h2>الألوان والمقاسات</h2><p>أضف الخيارات المتوفرة ليختارها الزبون قبل الطلب</p></div><div class="full variant-section pf-variants-inner">
 <div class="display-options-title"><b>🎨 الألوان والقياسات <span class="field-optional">اختياري</span></b><small>أضف الألوان أو القياسات المتوفرة ليختارها الزبون في صفحة المنتج قبل الطلب. اتركها فارغة إن كان المنتج لا يحتاجها.</small></div>

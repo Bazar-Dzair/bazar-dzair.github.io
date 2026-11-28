@@ -221,28 +221,34 @@ const shippingOfficeSelect=document.getElementById("shippingOfficeSelect");
   if(homeMenu) homeMenu.innerHTML=Object.entries(homeCompanyLabels).map(([v,l])=>carrierOptionHtml(v,l,false)).join("");
   if(officeMenu) officeMenu.innerHTML=Object.entries(officeCompanyLabels).map(([v,l])=>carrierOptionHtml(v,l,false)).join("");
 })();
-// ===== طريقة التوصيل داخل "إنشاء منتج" — اختيار واحد فقط: باب الدار أو المكتب =====
-// عند اختيار "باب الدار" تظهر فقط شركات باب الدار، وعند اختيار "المكتب" تظهر فقط شركات المكتب.
+// ===== طريقة التوصيل داخل "إنشاء منتج" — اختيار واحد من 3: باب الدار / المكتب / سعر توصيل خاص =====
+// "باب الدار" تُظهر شركات باب الدار، "المكتب" تُظهر شركات المكتب، و"سعر خاص" تُظهر إعدادات السعر الخاص بالمنتج.
 const deliveryMethodHomeRadio=document.getElementById("deliveryMethodHome");
 const deliveryMethodOfficeRadio=document.getElementById("deliveryMethodOffice");
 const deliveryMethodHomeFields=document.getElementById("deliveryMethodHomeFields");
 const deliveryMethodOfficeFields=document.getElementById("deliveryMethodOfficeFields");
-window.updateDeliveryMethodUI=function(){
-  const isOffice=!!(deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked);
-  if(deliveryMethodHomeFields) deliveryMethodHomeFields.style.display=isOffice?"none":"block";
-  if(deliveryMethodOfficeFields) deliveryMethodOfficeFields.style.display=isOffice?"block":"none";
-};
+const deliveryMethodSpecialRadio=document.getElementById("deliveryMethodSpecial");
+const deliveryMethodSpecialFields=document.getElementById("deliveryMethodSpecialFields");
 function currentDeliveryMethod(){
+  if(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked) return "special";
   return (deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked)?"office":"home";
 }
+window.updateDeliveryMethodUI=function(){
+  const m=currentDeliveryMethod();
+  if(deliveryMethodHomeFields) deliveryMethodHomeFields.style.display=m==="home"?"block":"none";
+  if(deliveryMethodOfficeFields) deliveryMethodOfficeFields.style.display=m==="office"?"block":"none";
+  if(deliveryMethodSpecialFields) deliveryMethodSpecialFields.style.display=m==="special"?"block":"none";
+  if(m==="special"&&window.updateProductSpecialUI) window.updateProductSpecialUI();
+};
 function setDeliveryMethod(method){
-  const isOffice=method==="office";
-  if(deliveryMethodHomeRadio) deliveryMethodHomeRadio.checked=!isOffice;
-  if(deliveryMethodOfficeRadio) deliveryMethodOfficeRadio.checked=isOffice;
+  const m=["office","special"].includes(method)?method:"home";
+  if(deliveryMethodHomeRadio) deliveryMethodHomeRadio.checked=m==="home";
+  if(deliveryMethodOfficeRadio) deliveryMethodOfficeRadio.checked=m==="office";
+  if(deliveryMethodSpecialRadio) deliveryMethodSpecialRadio.checked=m==="special";
   window.updateDeliveryMethodUI();
 }
 window.updateDeliveryMethodUI();
-// ===== سعر توصيل خاص بالمنتج (shippingSpecial): mode = ""|"free"|"price"|"wilaya" =====
+// ===== سعر توصيل خاص بالمنتج (shippingSpecial): mode = "free"|"price"|"wilaya" — يُحفظ فقط عند اختيار طريقة "سعر توصيل خاص" =====
 // free = مجاني لكل الولايات، price = سعر ثابت لكل الولايات، wilaya = أسعار/مجاني لولايات محددة (perWilaya).
 const psModeSel=document.getElementById("psMode");
 const psPriceInput=document.getElementById("psPrice");
@@ -267,7 +273,7 @@ window.psAddWilayaRow=function(code,kind,price){
 function setProductSpecial(sp){
   sp=sp&&typeof sp==="object"?sp:{};
   const mode=["free","price","wilaya"].includes(sp.mode)?sp.mode:"";
-  if(psModeSel)psModeSel.value=mode;
+  if(psModeSel)psModeSel.value=mode||"price";
   if(psPriceInput)psPriceInput.value=mode==="price"&&sp.price!=null?sp.price:"";
   if(psRowsBox){
     psRowsBox.innerHTML="";
@@ -279,7 +285,9 @@ function setProductSpecial(sp){
 }
 // يعيد {value} أو {error}
 function collectProductSpecial(){
-  const mode=psModeSel?psModeSel.value:"";
+  // السعر الخاص لا يُحفظ ولا يُتحقق منه إلا إذا اختار الأدمن طريقة "سعر توصيل خاص"
+  if(currentDeliveryMethod()!=="special")return{value:{mode:""}};
+  const mode=psModeSel?psModeSel.value:"price";
   if(mode==="free")return{value:{mode:"free"}};
   if(mode==="price"){
     const v=psPriceInput?psPriceInput.value:"";
