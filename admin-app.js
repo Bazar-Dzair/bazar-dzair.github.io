@@ -523,7 +523,7 @@ window.restoreDefaultCategories=async function(){
     show(added?`تمت إضافة ${added} فئة ✅`:"كل الفئات الافتراضية موجودة أصلًا","ok");
   }catch(e){console.error(e);alert("تعذرت استعادة الفئات: "+(e.message||"خطأ غير معروف"))}
 };
-async function loadCategories(){const box=document.getElementById("categoriesList");try{let snap=await getDocs(collection(db,"categories"));snap=await consolidateDuplicateCategories(snap);categories=normalizeCategoryList(snap.docs.map(d=>({key:d.id,...(d.data()||{})})));renderCategories()}catch(e){console.error("categories load",e);categories=[];if(box)box.innerHTML='<div class="empty-card">❌ تعذر تحميل التصنيفات. تحقق من اتصال Firebase والصلاحيات.</div>'}}
+async function loadCategories(){const box=document.getElementById("categoriesList");try{let snap=await getDocs(collection(db,"categories"));snap=await consolidateDuplicateCategories(snap);categories=normalizeCategoryList(snap.docs.map(d=>({key:d.id,...(d.data()||{})})));renderCategorySelect();renderCategories()}catch(e){console.error("categories load",e);categories=[];if(box)box.innerHTML='<div class="empty-card">❌ تعذر تحميل التصنيفات. تحقق من اتصال Firebase والصلاحيات.</div>'}}
 window.openCategoryForm=()=>{document.getElementById("categoryForm")?.classList.remove("hidden");document.getElementById("categoryId").value="";document.getElementById("categoryName").value="";document.getElementById("categoryNameFr").value="";document.getElementById("categoryKey").value="";document.getElementById("categoryIcon").value="🛍️";document.getElementById("categoryDescription").value="";document.getElementById("categoryDescriptionFr").value="";document.getElementById("categoryName").focus()};
 window.closeCategoryForm=()=>document.getElementById("categoryForm")?.classList.add("hidden");
 window.editCategory=key=>{const c=categories.find(x=>String(x.key)===String(key));if(!c)return;document.getElementById("categoryForm")?.classList.remove("hidden");document.getElementById("categoryId").value=c.key;document.getElementById("categoryName").value=c.name||"";document.getElementById("categoryNameFr").value=c.name_fr||"";document.getElementById("categoryKey").value=c.key||"";document.getElementById("categoryIcon").value=c.icon||categoryIconFor(c.name);document.getElementById("categoryDescription").value=c.description||"";document.getElementById("categoryDescriptionFr").value=c.description_fr||"";document.getElementById("categoryName").focus()};
@@ -2571,7 +2571,7 @@ window.save=async()=>{
     sku:skuInput?.value.trim()||"",
     price:currentPrice,
     oldPrice:enteredOldPrice>currentPrice?enteredOldPrice:0,
-    category:categoryInput?.value||"tools",
+    category:categoryInput?.value||"",
     stock:Number(stockInput?.value),
     published:publishedInput?.checked!==false,
     featured:featuredInput?.checked===true,
@@ -2593,6 +2593,9 @@ window.save=async()=>{
 
   if(!data.name||data.price<0||data.stock<0||!selectedImages.length){
     show("أكمل بيانات المنتج المطلوبة وأضف صورة واحدة على الأقل.","err");return;
+  }
+  if(!data.category||!categories.some(c=>String(c.key)===String(data.category))){
+    show("اختر تصنيف المنتج من القائمة (إن أضفت تصنيفاً جديداً حديثاً حدّث الصفحة وأعد المحاولة).","err");return;
   }
   if(enteredOldPrice>0 && enteredOldPrice<=currentPrice){
     show("السعر القديم يجب أن يكون أكبر من السعر الحالي حتى يظهر التخفيض.","err");return;
