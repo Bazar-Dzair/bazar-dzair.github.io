@@ -89,7 +89,7 @@ def collection(name):
         data=fetch_json(req)
         for doc in data.get('documents',[]):
             fields=doc.get('fields',{})
-            out.append({k:value(v) for k,v in fields.items()}|{'_id':doc['name'].rsplit('/',1)[-1]})
+            out.append({k:value(v) for k,v in fields.items()}|{'_id':urllib.parse.unquote(doc['name'].rsplit('/',1)[-1])})
         token=data.get('nextPageToken')
         if not token: return out
 
@@ -155,7 +155,7 @@ def collection_where_eq(name, field, val):
                 doc=item.get('document')
                 if not doc: continue
                 fields=doc.get('fields',{})
-                out.append({k:value(v) for k,v in fields.items()}|{'_id':doc['name'].rsplit('/',1)[-1]})
+                out.append({k:value(v) for k,v in fields.items()}|{'_id':urllib.parse.unquote(doc['name'].rsplit('/',1)[-1])})
                 got+=1
             if got<page: return out
             offset+=page
