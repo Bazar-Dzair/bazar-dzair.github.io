@@ -557,19 +557,22 @@ function productSpecialShip(ps,w){
   }
   return null;
 }
-function specialShipPrice(w,type){
-  // 1) سعر خاص بالمنتج: يُطبَّق على السلة فقط إذا كان لكل منتج فيها سعر خاص لهذه الولاية (ويؤخذ الأعلى)، وإلا يبقى السعر العادي/العام
-  if(cart&&cart.length){
-    let max=null,all=true;
-    for(const item of cart){
-      const p=products.find(x=>String(x.firestoreId)===String(item.firestoreId))||item;
-      const v=productSpecialShip(p&&p.shippingSpecial,w);
-      if(v==null){all=false;break;}
-      max=max==null?v:Math.max(max,v);
-    }
-    if(all&&max!=null)return max;
+// "توصيل خاص" كطريقة توصيل ثالثة: يُعرض فقط إذا كان كل منتج في السلة بطريقة "special" وله سعر خاص لهذه الولاية (يؤخذ الأعلى).
+// وإلا (سلة مختلطة أو ولاية غير محددة) تبقى طرق باب الدار / المكتب العادية.
+function cartSpecialPrice(w){
+  if(!cart||!cart.length)return null;
+  let max=null;
+  for(const item of cart){
+    const p=products.find(x=>String(x.firestoreId)===String(item.firestoreId))||item;
+    if(!p||p.deliveryMethod!=="special")return null;
+    const v=productSpecialShip(p.shippingSpecial,w);
+    if(v==null)return null;
+    max=max==null?v:Math.max(max,v);
   }
-  // 2) السعر الخاص العام للولاية
+  return max;
+}
+function specialShipPrice(w,type){
+  // السعر الخاص العام للولاية (من تبويب «أسعار خاصة» في لوحة التحكم)
   const sp=shippingSpecialData&&shippingSpecialData[w];
   if(!sp||(sp.mode!=="price"&&sp.mode!=="free"))return null;
   if(sp.scope==="home"&&type!=="home")return null;
@@ -597,6 +600,7 @@ function cartAllowedDeliveryMethods(){
   // طريقة التوصيل النهائية للسلة هي تقاطع الطرق المسموحة لكل منتجات السلة.
   let allowed=null;
   cart.forEach(item=>{
+    // "special" في سلة مختلطة يُعامَل كباب الدار/المكتب بأسعار الولاية العادية
     const methods=item.deliveryMethod==="home"?["home"]:item.deliveryMethod==="office"?["office"]:["home","office"];
     allowed=allowed===null?methods:allowed.filter(x=>methods.includes(x));
   });
@@ -613,6 +617,8 @@ function computeAvail(prod,wil){
 function computeDeliveryOptions(w){
   const opts={};
   if(!w)return opts;
+  const svp=cartSpecialPrice(w);
+  if(svp!=null){opts.special={price:svp,codes:[]};return opts;}
   const rate=shippingRatesData[w];
   const methods=cartAllowedDeliveryMethods();
   let homePrice=null,homeCompanyStr="";
@@ -640,9 +646,11 @@ function renderDeliveryOptions(opts){
   if(!selectedDeliveryType||!opts[selectedDeliveryType]) selectedDeliveryType=keys.includes("home")?"home":keys[0];
   box.innerHTML=keys.map(k=>{
     const o=opts[k];
-    const label=k==="home"?BazarI18n.t("delivery_home_label"):BazarI18n.t("delivery_office_label");
+    const label=k==="special"?BazarI18n.t("delivery_special_label"):k==="home"?BazarI18n.t("delivery_home_label"):BazarI18n.t("delivery_office_label");
     const carrierNames=o.codes.map(c=>carrierLabels[c]||c).join(" + ");
-    return `<div class="delivery-opt ${selectedDeliveryType===k?"active":""}" onclick="selectDeliveryType('${k}')"><span>${label} — ${shipMoney(o.price)}</span>${carrierNames?`<span class="small">(${carrierNames})</span>`:""}</div>`;
+    const note=k==="special"?`<span class="delivery-opt-note">${BazarI18n.t("delivery_special_note")}</span>`:"";
+    const free=Number(o.price)===0;
+    return `<div class="delivery-opt ${k==="special"?"special ":""}${selectedDeliveryType===k?"active":""}" role="radio" tabindex="0" aria-checked="${selectedDeliveryType===k}" onclick="selectDeliveryType('${k}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectDeliveryType('${k}')}"><span class="delivery-opt-info"><span class="delivery-opt-title">${label}</span>${note}${carrierNames?`<span class="small">(${carrierNames})</span>`:""}</span><span class="delivery-opt-price${free?" is-free":""}">${shipMoney(o.price)}</span></div>`;
   }).join("");
 }
 window.selectDeliveryType=function(k){selectedDeliveryType=k;updateTotals();};
@@ -2634,7 +2642,7 @@ window.submitOrder=async function(){
  const chosen=selectedDeliveryType&&opts[selectedDeliveryType]?opts[selectedDeliveryType]:null;
  if(!chosen){toast(BazarI18n.t("toast_delivery_unavailable"));return}
  const s=chosen.price;
- const deliveryTypeLabel=selectedDeliveryType==="office"?"المكتب":"المنزل";
+ const deliveryTypeLabel=selectedDeliveryType==="office"?"المكتب":selectedDeliveryType==="special"?"توصيل خاص":"المنزل";
  const carrierNames=chosen.codes.map(c=>carrierLabels[c]||c).join(" + ");
  const btn=document.querySelector("#cartOverlay .confirm");
  window.__bazarSubmittingOrder=true;if(btn){btn.disabled=true;btn.style.opacity=".6";btn.style.pointerEvents="none"}
