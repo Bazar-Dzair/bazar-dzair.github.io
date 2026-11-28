@@ -998,20 +998,22 @@ function computeAvail(prod,wil){
   const inter=carrierIntersect(prod,wil);
   return {available:inter.length>0,codes:inter};
 }
-// السعر الخاص لولاية ونوع توصيل: يعيد رقمًا (0 = مجاني) أو null إن لم يوجد سعر خاص ينطبق
-function specialShipPrice(w,type){
-  // 1) سعر توصيل خاص بهذا المنتج (product.shippingSpecial) — له الأولوية على أسعار الولايات العامة
+// سعر "التوصيل الخاص" لهذا المنتج (طريقة التوصيل الثالثة product.deliveryMethod==="special"):
+// يعيد رقمًا (0 = مجاني) أو null إن لم يكن للولاية سعر خاص (وضع "ولايات محددة").
+function productSpecialPrice(w){
   const ps=product&&product.shippingSpecial;
-  if(ps&&typeof ps==="object"){
-    if(ps.mode==="free") return 0;
-    if(ps.mode==="price"){const n=Number(ps.price);if(ps.price!==""&&ps.price!=null&&n>=0) return n;}
-    if(ps.mode==="wilaya"&&ps.perWilaya&&ps.perWilaya[w]){
-      const x=ps.perWilaya[w];
-      if(x.mode==="free") return 0;
-      if(x.mode==="price"){const n=Number(x.price);if(x.price!==""&&x.price!=null&&n>=0) return n;}
-    }
+  if(!ps||typeof ps!=="object") return null;
+  if(ps.mode==="free") return 0;
+  if(ps.mode==="price"){const n=Number(ps.price);return (ps.price===""||ps.price==null||!(n>=0))?null:n;}
+  if(ps.mode==="wilaya"&&ps.perWilaya&&ps.perWilaya[w]){
+    const x=ps.perWilaya[w];
+    if(x.mode==="free") return 0;
+    if(x.mode==="price"){const n=Number(x.price);return (x.price===""||x.price==null||!(n>=0))?null:n;}
   }
-  // 2) السعر الخاص العام للولاية (من تبويب «أسعار خاصة» في لوحة التحكم)
+  return null;
+}
+// السعر الخاص العام لولاية ونوع توصيل (من تبويب «أسعار خاصة» في لوحة التحكم): رقم (0 = مجاني) أو null
+function specialShipPrice(w,type){
   const sp=shippingSpecialData&&shippingSpecialData[w];
   if(!sp||(sp.mode!=="price"&&sp.mode!=="free")) return null;
   if(sp.scope==="home"&&type!=="home") return null;
@@ -1028,7 +1030,14 @@ function computeDeliveryOptions(w){
   const rate=shippingRatesData[w];
   // منتجات بها طريقة توصيل محفوظة (deliveryMethod): تُعرض فقط طريقة التوصيل المختارة لهذا المنتج (باب الدار أو المكتب).
   // منتجات قديمة بدون هذا الحقل: تبقى بالسلوك القديم (عرض الطريقتين إن توفرتا) حتى لا تتعطل.
-  const method=product?.deliveryMethod||null;
+  let method=product?.deliveryMethod||null;
+  // طريقة "توصيل خاص": خيار مستقل بسعر المنتج الخاص. إن لم يكن للولاية سعر خاص (وضع "ولايات محددة")
+  // تعود الولاية إلى أسعارها العادية (باب الدار / المكتب) حتى لا يتعذّر الطلب.
+  if(method==="special"){
+    const spv=productSpecialPrice(w);
+    if(spv!=null){opts.special={price:spv,codes:[]};return opts;}
+    method=null;
+  }
   let homePrice=null,homeCompanyStr="";
   if(rate){homePrice=(rate.home===""||rate.home==null)?null:Number(rate.home);homeCompanyStr=rate.homeCompany||"";}
   else if(legacyShippingPrices[w]!=null){homePrice=legacyShippingPrices[w];}
@@ -1080,9 +1089,11 @@ function renderDeliveryOptions(opts){
   if(!selectedDeliveryType||!opts[selectedDeliveryType]) selectedDeliveryType=keys.includes("home")?"home":keys[0];
   box.innerHTML=keys.map(k=>{
     const o=opts[k];
-    const label=k==="home"?pt("delivery_home_label"):pt("delivery_office_label");
+    const label=k==="special"?pt("delivery_special_label"):k==="home"?pt("delivery_home_label"):pt("delivery_office_label");
     const logos=o.codes.map(c=>carrierLogos[c]?`<img src="${carrierLogos[c]}" alt="${esc(carrierLabels[c]||c)}" title="${esc(carrierLabels[c]||c)}">`:"").join("");
-    return `<div class="delivery-opt ${selectedDeliveryType===k?"active":""}" onclick="selectDeliveryType('${k}')"><span>${label} — ${shipMoney(o.price)}</span>${logos?`<span class="carrier-logos">${logos}</span>`:""}</div>`;
+    const note=k==="special"?`<span class="delivery-opt-note">${pt("delivery_special_note")}</span>`:"";
+    const free=Number(o.price)===0;
+    return `<div class="delivery-opt ${k==="special"?"special ":""}${selectedDeliveryType===k?"active":""}" role="radio" tabindex="0" aria-checked="${selectedDeliveryType===k}" onclick="selectDeliveryType('${k}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectDeliveryType('${k}')}"><span class="delivery-opt-info"><span class="delivery-opt-title">${label}</span>${note}${logos?`<span class="carrier-logos">${logos}</span>`:""}</span><span class="delivery-opt-price${free?" is-free":""}">${shipMoney(o.price)}</span></div>`;
   }).join("");
 }
 window.selectDeliveryType=k=>{selectedDeliveryType=k;updateTotal();saveCheckoutDraft();};
@@ -1194,7 +1205,7 @@ if(!chosen){toast(pt("toast_delivery_unavailable"),4500);bazarFlagField("wilaya"
 const btn=document.querySelector(".confirm");window.__bazarSubmittingOrder=true;if(btn){btn.disabled=true;btn.style.opacity=".6";btn.style.pointerEvents="none"}
 try{
 const s=chosen.price;
-const deliveryTypeLabel=selectedDeliveryType==="office"?"المكتب":"المنزل";
+const deliveryTypeLabel=selectedDeliveryType==="office"?"المكتب":selectedDeliveryType==="special"?"توصيل خاص":"المنزل";
 const carrierNames=chosen.codes.map(c=>carrierLabels[c]||c).join(" + ");
 const total=Number(product.price||0)*quantity+s;
 const orderPayload={
