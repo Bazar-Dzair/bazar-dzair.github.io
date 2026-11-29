@@ -990,6 +990,18 @@ window.backToProduct=()=>{
 let selectedDeliveryType=null;
 // سعر التوصيل 0 يُعرض «مجاني» بدل «0 دج».
 function shipMoney(p){return Number(p)===0?(document.documentElement.lang==="fr"?"Gratuite":"مجاني"):money(p);}
+// «أسعار خاصة» على مستوى المنتج: specialDelivery = {type:"free"|"home"|"office", price} — سعر واحد لكل الولايات.
+// يُرجع {type,price} صالحًا أو null (فيُعتمد السلوك العادي بأسعار الولايات).
+function activeSpecialDelivery(){
+  const sd=product&&product.specialDelivery;
+  if(!sd||typeof sd!=="object") return null;
+  if(sd.type==="free") return {type:"free",price:0};
+  if(sd.type==="home"||sd.type==="office"){
+    const sp=Number(sd.price);
+    if(sd.price!==null&&sd.price!==""&&Number.isFinite(sp)&&sp>=0) return {type:sd.type,price:sp};
+  }
+  return null;
+}
 function computeAvail(prod,wil){
   const P=carrierCodes(prod),W=carrierCodes(wil);
   if(!P.length) return {available:true,codes:W};
@@ -1000,11 +1012,11 @@ function computeAvail(prod,wil){
 function computeDeliveryOptions(w){
   const opts={};
   if(!w) return opts;
-  // «أسعار خاصة» على مستوى المنتج: نوع توصيل واحد (مجاني / باب دار / مكتب) وبسعر واحد لكل الولايات — يتجاوز أسعار الولايات.
-  const sd=product?.specialDelivery;
-  if(sd&&(sd.type==="free"||sd.type==="home"||sd.type==="office")){
-    const sp=sd.type==="free"?0:Number(sd.price);
-    if(Number.isFinite(sp)&&sp>=0){const o={};o[sd.type==="office"?"office":"home"]={price:sp,codes:[]};return o;}
+  // «أسعار خاصة»: نوع توصيل واحد وسعر واحد لكل الولايات — يتجاوز أسعار الولايات (نفس منطق الـ Worker).
+  const special=activeSpecialDelivery();
+  if(special){
+    opts[special.type==="office"?"office":"home"]={price:special.price,codes:[]};
+    return opts;
   }
   const rate=shippingRatesData[w];
   // منتجات بها طريقة توصيل محفوظة (deliveryMethod): تُعرض فقط طريقة التوصيل المختارة لهذا المنتج (باب الدار أو المكتب).
@@ -1026,22 +1038,7 @@ function computeDeliveryOptions(w){
   }
   return opts;
 }
-// تشخيص اختياري: افتح أي صفحة منتج مع ?dbg=1 ليظهر شريط يبيّن نسخة الكود وبيانات التوصيل المحفوظة للمنتج. لا يظهر لباقي الزبائن.
-function renderDeliveryDebug(){
-  try{
-    if(new URLSearchParams(location.search).get("dbg")!=="1") return;
-    let d=document.getElementById("bazarDeliveryDebug");
-    if(!d){
-      d=document.createElement("div");d.id="bazarDeliveryDebug";
-      d.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#111;color:#0f0;font:12px/1.5 monospace;padding:8px 10px;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-all";
-      document.body.appendChild(d);
-    }
-    const rates=Object.keys(shippingRatesData||{}).length;
-    d.textContent="JS=special-v2 | id="+(product?.firestoreId||"?")+" | specialDelivery="+JSON.stringify(product?.specialDelivery===undefined?"(absent)":product.specialDelivery)+" | deliveryMethod="+JSON.stringify(product?.deliveryMethod||"")+" | rates="+rates;
-  }catch(_e){}
-}
 function renderDeliveryRange(){
-  renderDeliveryDebug();
   try{
     const host=document.getElementById("shipping");
     if(!host||!host.parentNode) return;
@@ -1053,14 +1050,13 @@ function renderDeliveryRange(){
       host.parentNode.insertBefore(box,host);
     }
     const fr=document.documentElement.lang==="fr";
-    // «أسعار خاصة» للمنتج: سعر واحد لكل الولايات، يُعرض مباشرة دون الحاجة لأسعار الولايات في الإعدادات.
-    const spd=product?.specialDelivery;
-    if(spd&&(spd.type==="free"||spd.type==="home"||spd.type==="office")){
-      const spv=spd.type==="free"?0:Number(spd.price);
-      if(Number.isFinite(spv)&&spv>=0){
-        box.textContent=fr?("🚚 Frais de livraison : "+shipMoney(spv)+" pour toutes les wilayas, payés à la livraison."):("🚚 سعر التوصيل: "+shipMoney(spv)+" لكل الولايات، يُدفع عند الاستلام.");
-        return;
-      }
+    const special=activeSpecialDelivery();
+    if(special){
+      const kind=special.type==="office"?(fr?"retrait au bureau":"للمكتب"):(fr?"à domicile":"باب الدار");
+      box.textContent=special.price===0
+        ?(fr?"🚚 Livraison gratuite vers toutes les wilayas.":"🚚 توصيل مجاني لكل الولايات.")
+        :(fr?("🚚 Frais de livraison ("+kind+") : "+money(special.price)+" pour toutes les wilayas, payés à la livraison."):("🚚 سعر التوصيل ("+kind+"): "+money(special.price)+" لكل الولايات، يُدفع عند الاستلام."));
+      return;
     }
     const prices=[];
     const keys=new Set([...Object.keys(shippingRatesData||{}),...Object.keys(legacyShippingPrices||{}),...Object.keys(legacyOfficeShippingPrices||{})]);
