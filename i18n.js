@@ -140,7 +140,7 @@
     checkout_total_label:  { ar: "💰 المجموع الكلي", fr: "💰 Total à payer" },
 
     delivery_home_label:   { ar: "🏠 توصيل إلى المنزل",  fr: "🏠 Livraison à domicile" },
-    delivery_special_label:{ ar: "🚚 التوصيل",            fr: "🚚 Livraison" },
+    delivery_free_label:   { ar: "🎁 توصيل مجاني",        fr: "🎁 Livraison gratuite" },
     delivery_office_label: { ar: "🏤 استلام من المكتب",  fr: "🏤 Retrait au bureau" },
 
     toast_added_cart:          { ar: "تمت إضافة المنتج إلى السلة ✅",              fr: "Produit ajouté au panier ✅" },
