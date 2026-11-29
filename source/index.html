@@ -1109,7 +1109,7 @@ loadFastSettings();
     }catch(error){console.warn("Category refresh failed",error);}
     finally{busy=false;}
   };
-  setInterval(refresh,15000);
+  setInterval(refresh,300000);
   window.addEventListener("focus",refresh);
 })();
 
