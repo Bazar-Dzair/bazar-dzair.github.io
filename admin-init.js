@@ -186,6 +186,9 @@ const wilayas = [
  "سوق أهراس","تيبازة","ميلة","عين الدفلى","النعامة","عين تموشنت","غرداية","غليزان","تيميمون",
  "برج باجي مختار","أولاد جلال","بني عباس","عين صالح","عين قزام","تقرت","جانت","المغير","المنيعة"
 ];
+// الولايات الـ11 المستحدثة (59–69) حسب الترقيم الرسمي — تُستعمل في قسم «أسعار خاصة» فقط؛ قائمة wilayas (58) تبقى كما هي.
+const extraWilayas=["أفلو","بريكة","القنطرة","بئر العاتر","العريشة","قصر الشلالة","عين وسارة","مسعد","قصر البخاري","بوسعادة","الأبيض سيدي الشيخ"];
+const specialWilayas=wilayas.concat(extraWilayas);
 const legacyShippingPrices = {
  "01":1000,"02":600,"03":800,"04":600,"05":600,"06":600,"07":800,"08":950,"09":450,"10":550,
  "11":1200,"12":650,"13":600,"14":600,"15":550,"16":300,"17":800,"18":600,"19":600,"20":650,
@@ -385,7 +388,7 @@ document.addEventListener("click",e=>{
 })();
 let shippingRatesLoaded=false;
 window.activeShippingTab="home";
-const shippingExpanded={home:false,office:false};
+const shippingExpanded={home:false,office:false,special:false};
 const SHIPPING_COLLAPSE_COUNT=8;
 window.switchShippingTab=function(tab){
   window.activeShippingTab=tab;
@@ -395,13 +398,18 @@ window.switchShippingTab=function(tab){
   if(tabOffice)tabOffice.classList.toggle("active",tab==="office");
   if(secHome)secHome.classList.toggle("hidden",tab!=="home");
   if(secOffice)secOffice.classList.toggle("hidden",tab!=="office");
+  const tabSpecial=document.getElementById("shippingTabSpecial"),secSpecial=document.getElementById("shippingSectionSpecial");
+  if(tabSpecial)tabSpecial.classList.toggle("active",tab==="special");
+  if(secSpecial)secSpecial.classList.toggle("hidden",tab!=="special");
   const search=document.getElementById("shippingRatesSearch");
   if(search)search.value="";
   window.filterShippingRatesTable();
 };
 function applyShippingCollapse(type){
-  const box=document.getElementById(type==="home"?"shippingRatesBodyHome":"shippingRatesBodyOffice");
-  const btn=document.getElementById(type==="home"?"shippingMoreHome":"shippingMoreOffice");
+  const ids={home:["shippingRatesBodyHome","shippingMoreHome"],office:["shippingRatesBodyOffice","shippingMoreOffice"],special:["shippingRatesBodySpecial","shippingMoreSpecial"]};
+  const pair=ids[type]||ids.home;
+  const box=document.getElementById(pair[0]);
+  const btn=document.getElementById(pair[1]);
   if(!box||!btn)return;
   const rows=Array.from(box.querySelectorAll(".shipping-rate-row"));
   const expanded=shippingExpanded[type];
@@ -434,6 +442,8 @@ window.bazarLoadShippingRates=async function(force=false){
   if(shippingRatesLoaded&&!force){renderShippingRatesTable();return;}
   boxHome.innerHTML='<div class="empty-card">⏳ جاري تحميل الأسعار...</div>';
   boxOffice.innerHTML='<div class="empty-card">⏳ جاري تحميل الأسعار...</div>';
+  const boxSpecialLoad=document.getElementById("shippingRatesBodySpecial");
+  if(boxSpecialLoad)boxSpecialLoad.innerHTML='<div class="empty-card">⏳ جاري تحميل الأسعار...</div>';
   try{
     const remote=await getRemoteSetting("shipping");
     const defaults=buildDefaultShippingRates();
@@ -445,12 +455,18 @@ window.bazarLoadShippingRates=async function(force=false){
       if(!shippingRatesData[code].homeCompany) shippingRatesData[code].homeCompany=defaults[code].homeCompany;
       if(!shippingRatesData[code].officeCompany) shippingRatesData[code].officeCompany=defaults[code].officeCompany;
     });
+    extraWilayas.forEach((name,j)=>{
+      const code=shippingRateCode(wilayas.length+j);
+      shippingRatesData[code]={officeSpecial:"",...(rates[code]||{})};
+    });
     shippingRatesLoaded=true;
     renderShippingRatesTable();
   }catch(e){
     console.error(e);
     boxHome.innerHTML='<div class="empty-card">❌ تعذر قراءة أسعار التوصيل من Firestore. تحقق من Firestore Rules.</div>';
     boxOffice.innerHTML='<div class="empty-card">❌ تعذر قراءة أسعار التوصيل من Firestore. تحقق من Firestore Rules.</div>';
+    const boxSpecialErr=document.getElementById("shippingRatesBodySpecial");
+    if(boxSpecialErr)boxSpecialErr.innerHTML='<div class="empty-card">❌ تعذر قراءة أسعار التوصيل من Firestore. تحقق من Firestore Rules.</div>';
   }
 };
 // نفس مصدر البيانات (shippingRatesData / settings/shipping في Firestore) يُعرض في قائمتين منفصلتين تمامًا:
@@ -480,20 +496,33 @@ function renderShippingRatesTable(){
   }).join("");
   boxOffice.innerHTML=wilayas.map((name,i)=>{
     const code=shippingRateCode(i);
-    const r=shippingRatesData[code]||{office:"",officeSpecial:"",officeCompany:""};
+    const r=shippingRatesData[code]||{office:"",officeCompany:""};
     return `<div class="shipping-rate-row cols-office" data-name="${escapeAttr(name)}" data-code="${code}">
       <div class="src-cell src-num">${code}</div>
       <div class="src-cell src-name">${escapeAttr(name)}</div>
       <div class="src-cell"><input type="number" min="0" step="50" data-field="office" data-code="${code}" value="${escapeAttr(r.office)}" placeholder="دج"></div>
-      <div class="src-cell"><input type="number" min="0" step="50" data-field="officeSpecial" data-code="${code}" value="${escapeAttr(r.officeSpecial??"")}" placeholder="اختياري"></div>
       <div class="src-cell src-company"><select data-field="officeCompany" data-code="${code}">
         <option value="">غير متوفر</option>
         ${Object.entries(officeCompanyLabels).map(([v,l])=>`<option value="${v}" ${r.officeCompany===v?"selected":""}>${l}</option>`).join("")}
       </select></div>
     </div>`;
   }).join("");
+  // قسم الأسعار الخاصة (مكتب فقط): كل الولايات الـ69 — السعر الخاص فقط (اختياري)
+  const boxSpecial=document.getElementById("shippingRatesBodySpecial");
+  if(boxSpecial){
+    boxSpecial.innerHTML=specialWilayas.map((name,i)=>{
+      const code=shippingRateCode(i);
+      const r=shippingRatesData[code]||{};
+      return `<div class="shipping-rate-row cols-special" data-name="${escapeAttr(name)}" data-code="${code}">
+      <div class="src-cell src-num">${code}</div>
+      <div class="src-cell src-name">${escapeAttr(name)}</div>
+      <div class="src-cell"><input type="number" min="0" step="50" data-field="officeSpecial" data-code="${code}" value="${escapeAttr(r.officeSpecial??"")}" placeholder="دج"></div>
+    </div>`;
+    }).join("");
+  }
   applyShippingCollapse("home");
   applyShippingCollapse("office");
+  applyShippingCollapse("special");
 }
 window.filterShippingRatesTable=function(){
   const q=(document.getElementById("shippingRatesSearch")?.value||"").trim().toLowerCase();
@@ -505,9 +534,12 @@ window.filterShippingRatesTable=function(){
     document.querySelectorAll(".shipping-rate-row").forEach(el=>el.classList.remove("row-more-hidden"));
     document.getElementById("shippingMoreHome").style.display="none";
     document.getElementById("shippingMoreOffice").style.display="none";
+    const moreSpecial=document.getElementById("shippingMoreSpecial");
+    if(moreSpecial)moreSpecial.style.display="none";
   }else{
     applyShippingCollapse("home");
     applyShippingCollapse("office");
+    applyShippingCollapse("special");
   }
 };
 window.applyBulkShippingCompany=function(type){
@@ -558,12 +590,19 @@ window.saveShippingRates=async function(){
       const code=row.dataset.code;
       const office=row.querySelector('[data-field="office"]').value;
       const officeCompany=row.querySelector('[data-field="officeCompany"]').value;
-      const officeSpecial=row.querySelector('[data-field="officeSpecial"]').value;
       rates[code]={
         ...(rates[code]||{}),
         office:office===""?"":Number(office),
-        officeSpecial:officeSpecial===""?"":Number(officeSpecial),
         officeCompany
+      };
+    });
+    // قسم الأسعار الخاصة (مكتب فقط): السعر الخاص لكل ولاية من الـ69 (فارغ = استعمال سعر المكتب العادي)
+    document.querySelectorAll('#shippingRatesBodySpecial .shipping-rate-row').forEach(row=>{
+      const code=row.dataset.code;
+      const officeSpecial=row.querySelector('[data-field="officeSpecial"]').value;
+      rates[code]={
+        ...(rates[code]||{}),
+        officeSpecial:officeSpecial===""?"":Number(officeSpecial)
       };
     });
     const payload={rates,prices,updatedAt:window.bazarServerTimestamp()};
