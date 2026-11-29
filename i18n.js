@@ -74,6 +74,7 @@
     footer_return_policy: { ar: "↩️ سياسة الإرجاع والاسترجاع", fr: "↩️ Politique de retour" },
     footer_facebook:      { ar: "📘 صفحتنا على فيسبوك", fr: "📘 Notre page Facebook" },
     footer_whatsapp:      { ar: "💬 واتساب متوفر للطلبات", fr: "💬 WhatsApp disponible pour les commandes" },
+    footer_policies:      { ar: "📋 جميع السياسات والمساعدة", fr: "📋 Toutes les politiques et aide" },
     footer_copyright:     { ar: "© 2026 Bazar Dzair ❤️ — جميع الحقوق محفوظة", fr: "© 2026 Bazar Dzair ❤️ — Tous droits réservés" },
 
     about_text: {
@@ -141,8 +142,6 @@
 
     delivery_home_label:   { ar: "🏠 توصيل إلى المنزل",  fr: "🏠 Livraison à domicile" },
     delivery_office_label: { ar: "🏤 استلام من المكتب",  fr: "🏤 Retrait au bureau" },
-    delivery_special_label:{ ar: "⭐ توصيل خاص",          fr: "⭐ Livraison spéciale" },
-    delivery_special_note: { ar: "عرض خاص على هذا المنتج", fr: "Offre spéciale sur ce produit" },
 
     toast_added_cart:          { ar: "تمت إضافة المنتج إلى السلة ✅",              fr: "Produit ajouté au panier ✅" },
     toast_cart_empty:          { ar: "السلة فارغة ❌",                             fr: "Le panier est vide ❌" },
