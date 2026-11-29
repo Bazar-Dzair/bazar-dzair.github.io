@@ -141,6 +141,8 @@
 
     delivery_home_label:   { ar: "🏠 توصيل إلى المنزل",  fr: "🏠 Livraison à domicile" },
     delivery_office_label: { ar: "🏤 استلام من المكتب",  fr: "🏤 Retrait au bureau" },
+    delivery_special_label:{ ar: "⭐ توصيل خاص",          fr: "⭐ Livraison spéciale" },
+    delivery_special_note: { ar: "عرض خاص على هذا المنتج", fr: "Offre spéciale sur ce produit" },
 
     toast_added_cart:          { ar: "تمت إضافة المنتج إلى السلة ✅",              fr: "Produit ajouté au panier ✅" },
     toast_cart_empty:          { ar: "السلة فارغة ❌",                             fr: "Le panier est vide ❌" },
