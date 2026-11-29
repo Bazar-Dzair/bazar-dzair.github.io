@@ -2594,6 +2594,7 @@ window.save=async()=>{
     show("أضف صورة واحدة على الأقل للمنتج.","err");return;
   }
 
+  data.updatedAt=serverTimestamp();
   const wasEditing=!!editing;
   let freshId=editing||"";
   if(editing) {
