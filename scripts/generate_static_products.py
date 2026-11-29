@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, re, html, unicodedata, urllib.error, urllib.parse, urllib.request
+import json, re, html, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
@@ -14,6 +14,12 @@ PRICE_VALID_UNTIL=(datetime.now(timezone.utc)+timedelta(days=90)).strftime('%Y-%
 RETURN_POLICY_LD={'@type':'MerchantReturnPolicy','applicableCountry':'DZ',
     'returnPolicyCategory':'https://schema.org/MerchantReturnFiniteReturnWindow','merchantReturnDays':2,
     'merchantReturnLink':SITE+'policies.html#returns'}
+# شحن: من policies.html — التوصيل لكل الولايات الجزائرية، المدة المعتادة 2–4 أيام عمل. لا shippingRate عمدًا:
+# التكلفة تختلف حسب الولاية وطريقة الاستلام ولا يوجد سعر ثابت نصرّح به. ولا handlingTime لأنه غير مذكور في السياسة.
+SHIPPING_LD={'@type':'OfferShippingDetails',
+    'shippingDestination':{'@type':'DefinedRegion','addressCountry':'DZ'},
+    'deliveryTime':{'@type':'ShippingDeliveryTime',
+        'transitTime':{'@type':'QuantitativeValue','minValue':2,'maxValue':4,'unitCode':'DAY'}}}
 
 
 def w3c_date(v):
@@ -47,13 +53,29 @@ def ld_dumps(obj):
     return json.dumps(obj,ensure_ascii=False).replace('</','<\\/').replace('<!--','<\\u0021--')
 
 
+def fetch_json_with_retry(req, attempts=3):
+    """يجلب JSON من Firestore مع إعادة محاولة قصيرة عند 429/5xx.
+    إن بقي 429 (حصة Firestore نفدت أو ضغط) نخرج بالرمز 75، وهو الرمز الذي يفسّره الـ workflow
+    على أنه «حصة نفدت: تخطَّ دون فشل»، فتبقى الصفحات المنشورة كما هي بدل أن يفشل التشغيل."""
+    for i in range(attempts):
+        try:
+            with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code in (429,500,502,503,504) and i<attempts-1:
+                time.sleep(5*(3**i)); continue
+            if e.code==429:
+                print('::warning::Firestore returned 429 (quota/rate limit) - exiting with code 75.')
+                sys.exit(75)
+            raise
+
+
 def collection(name):
     out=[]; token=None
     while True:
         q={'pageSize':'1000'}
         if token: q['pageToken']=token
         req=urllib.request.Request(BASE+'/'+name+'?'+urllib.parse.urlencode(q),headers={'Accept':'application/json'})
-        with urllib.request.urlopen(req,timeout=30) as r: data=json.load(r)
+        data=fetch_json_with_retry(req)
         for doc in data.get('documents',[]):
             fields=doc.get('fields',{})
             out.append({k:value(v) for k,v in fields.items()}|{'_id':doc['name'].rsplit('/',1)[-1]})
@@ -541,6 +563,68 @@ def make_product_meta_description(name, desc, price, available=True, lang='ar', 
     return head
 
 
+def make_product_title(name, suffix=' | Bazar Dzair', limit=60):
+    """عنوان <title> لا يتجاوز ~60 حرفًا حتى لا يقتطعه Google. الاسم الكامل يبقى في <h1> و og:title و JSON-LD.
+    إن كان الاسم طويلًا: نقطع عند أول فاصل (– — - |) إذا بقي جزء مفيد، وإلا عند آخر حدّ كلمة."""
+    name=' '.join(str(name or '').split())
+    room=limit-len(suffix)
+    if len(name)<=room:
+        return name+suffix
+    head=re.split(r'\s[–—\-|]\s',name,1)[0].strip()
+    if 12<=len(head)<=room:
+        return head+suffix
+    cut=name[:room]
+    sp=cut.rfind(' ')
+    if sp>=12:
+        cut=cut[:sp]
+    return cut.rstrip(' ,-–—|:')+suffix
+
+
+_FAQ_STATIC={
+ 'ar':('وصف المنتج','أسئلة شائعة',[
+   ('كيف أطلب هذا المنتج؟','اضغط على «اطلب الآن» ثم أدخل اسمك ورقم هاتفك والولاية وعنوان التوصيل.'),
+   ('كيف يتم الدفع؟','الدفع عند الاستلام نقدًا عند وصول الطلب، بدون بطاقة بنكية ولا دفع مسبق.'),
+   ('كم تستغرق مدة التوصيل؟','عادة بين 2 و4 أيام عمل حسب الولاية، عبر Noest وDHD إلى المنزل أو المكتب. تظهر تكلفة التوصيل عند تأكيد الطلب.'),
+   ('هل يمكنني إرجاع المنتج؟','نعم، عند الاستلام أو خلال 48 ساعة إذا كان المنتج تالفًا أو مختلفًا عمّا طلبته. التفاصيل في سياسة الإرجاع.')]),
+ 'fr':('Description du produit','Questions fréquentes',[
+   ('Comment commander ce produit ?','Cliquez sur « Commander maintenant », puis renseignez votre nom, votre téléphone, votre wilaya et votre adresse de livraison.'),
+   ('Comment se fait le paiement ?','Le paiement se fait en espèces à la livraison, sans carte bancaire ni paiement à l’avance.'),
+   ('Quel est le délai de livraison ?','En général entre 2 et 4 jours ouvrables selon la wilaya, via Noest et DHD, à domicile ou au bureau. Le coût de livraison est affiché à la confirmation de la commande.'),
+   ('Puis-je retourner le produit ?','Oui, à la réception ou sous 48 h si le produit est endommagé ou différent de celui commandé. Voir la politique de retour.')]),
+}
+
+
+def static_desc_card(desc, lang='ar'):
+    """يملأ #descCard بنص حقيقي في HTML الخام (الوصف + أسئلة شائعة مأخوذة من policies.html).
+    قبل هذا كان #descCard فارغًا في الصفحة الثابتة والوصف يظهر فقط بعد تنفيذ JS؛ الآن يراه Google فورًا.
+    JS (product-app.js) يستبدل innerHTML لاحقًا بالنسخة التفاعلية كما كان، فلا يتغير سلوك الصفحة."""
+    h_desc,h_faq,faq=_FAQ_STATIC['fr' if lang=='fr' else 'ar']
+    lines=[' '.join(l.split()) for l in str(desc or '').splitlines()]
+    lines=[l for l in lines if l]
+    parts=['<div id="descCard" class="desc-card"><div class="card-body">']
+    if lines:
+        parts.append(f'<h2>{html.escape(h_desc)}</h2><ul class="desc-text-list">'+''.join(f'<li>{html.escape(l)}</li>' for l in lines)+'</ul>')
+    parts.append(f'<h2>{html.escape(h_faq)}</h2>'+''.join(f'<h3>{html.escape(q)}</h3><p>{html.escape(a)}</p>' for q,a in faq))
+    parts.append('</div></div>')
+    return ''.join(parts)
+
+
+def inject_social_meta(out, title, description, image):
+    """وسوم twitter:* و og:type في HTML الخام. قالب product.html يحمل قيمًا عامة (اسم المتجر + شعار) ويستبدلها JS
+    لاحقًا؛ لكن زواحف المشاركة (فيسبوك، واتساب، تيك توك، تويتر) لا تنفّذ JS فكانت معاينة الرابط تُظهر الشعار ونصًا عامًا.
+    هنا نضع اسم المنتج ووصفه وصورته الحقيقية مباشرة. لا يغيّر أي وسم آخر."""
+    q=lambda v: html.escape(str(v or ''),quote=True)
+    out=out.replace('<meta id="twitterTitle" name="twitter:title" content="Bazar Dzair">',
+        f'<meta id="twitterTitle" name="twitter:title" content="{q(title)}">',1)
+    out=out.replace('<meta id="twitterDescription" name="twitter:description" content="منتج من متجر Bazar Dzair">',
+        f'<meta id="twitterDescription" name="twitter:description" content="{q(description)}">',1)
+    out=out.replace('<meta id="twitterImage" name="twitter:image" content="https://bazar-dzair.github.io/logo.svg">',
+        f'<meta id="twitterImage" name="twitter:image" content="{q(image)}">',1)
+    if 'property="og:type"' not in out:
+        out=out.replace('<meta name="twitter:card"','<meta property="og:type" content="product"><meta name="twitter:card"',1)
+    return out
+
+
 def hreflang_tags(url_ar, url_fr):
     """يبني وسوم <link rel="alternate" hreflang="..."> المتبادلة بين النسخة العربية
     والفرنسية لنفس المنتج (URLs كاملة، x-default = النسخة العربية، وهي اللغة
@@ -574,7 +658,7 @@ def lang_alt_link_tag(target_url, label):
 
 def inject_product_seo(template, name, desc, url, price, img, images=None, available=True, badge=None, old_price=None, static_product_data=None, aggregate_rating=None, price_valid_until=None, hreflang_fr_url=None):
     d155=make_product_meta_description(name, desc, price, available, 'ar')
-    title_tag=f'<title>{html.escape(name)} | Bazar Dzair</title>'
+    title_tag=f'<title>{html.escape(make_product_title(name))}</title>'
     desc_tag=f'<meta id="metaDescription" name="description" content="{html.escape(d155,quote=True)}">'
     canonical_tag=f'<link id="canonical" rel="canonical" href="{html.escape(url,quote=True)}">'
     if hreflang_fr_url:
@@ -582,6 +666,7 @@ def inject_product_seo(template, name, desc, url, price, img, images=None, avail
         canonical_tag+=hreflang_tags(url, hreflang_fr_url)
     ld={'@context':'https://schema.org','@type':'Product','name':name,'image':list(dict.fromkeys([img]+[i for i in (images or []) if i]))[:6],'description':(desc or '')[:500],'url':url,'offers':{'@type':'Offer','url':url,'priceCurrency':'DZD','price':price_number(price),'availability':schema_availability(static_product_data, available),'seller':{'@type':'Organization','name':'Bazar Dzair'}}}
     ld['offers']['hasMerchantReturnPolicy']=dict(RETURN_POLICY_LD)
+    ld['offers']['shippingDetails']=json.loads(json.dumps(SHIPPING_LD))
     if price_valid_until:
         ld['offers']['priceValidUntil']=price_valid_until
     # aggregateRating فقط عند وجود تقييمات زبائن حقيقية منشورة فعلاً لهذا المنتج (rating_index)؛
@@ -640,6 +725,8 @@ def inject_product_seo(template, name, desc, url, price, img, images=None, avail
     # (بعد إضافة دعم اللغة الفرنسية للواجهة)، لذلك يجب مطابقة النص الجديد بالضبط هنا
     # وإلا سيفشل الاستبدال بصمت ولن تُحقن صفحات SEO الثابتة بالمحتوى الحقيقي للمنتج.
     out=out.replace('<div class="loading" data-i18n="product_loading">⏳ جاري تحميل المنتج...</div>',static_body,1)
+    out=out.replace('<div id="descCard" class="desc-card"></div>',static_desc_card(desc,'ar'),1)
+    out=inject_social_meta(out,name,d155,img)
     return out
 
 
@@ -721,7 +808,7 @@ def inject_product_seo_fr(template, name_fr, desc_fr, url_fr, price, img, images
     canonical خاص بها. لا تُغيَّر بيانات المنتج نفسها (السعر، المخزون...) إطلاقًا —
     فقط طبقة العرض/الميتاداتا لهذه الصفحة الثابتة تحديدًا."""
     d155=make_product_meta_description(name_fr, desc_fr, price, available, 'fr')
-    title_tag=f'<title>{html.escape(name_fr)} | Bazar Dzair</title>'
+    title_tag=f'<title>{html.escape(make_product_title(name_fr))}</title>'
     desc_tag=f'<meta id="metaDescription" name="description" content="{html.escape(d155,quote=True)}">'
     canonical_tag=f'<link id="canonical" rel="canonical" href="{html.escape(url_fr,quote=True)}">'
     if hreflang_ar_url:
@@ -731,6 +818,7 @@ def inject_product_seo_fr(template, name_fr, desc_fr, url_fr, price, img, images
         canonical_tag+=hreflang_tags(hreflang_ar_url, url_fr)
     ld={'@context':'https://schema.org','@type':'Product','name':name_fr,'image':list(dict.fromkeys([img]+[i for i in (images or []) if i]))[:6],'description':(desc_fr or '')[:500],'url':url_fr,'offers':{'@type':'Offer','url':url_fr,'priceCurrency':'DZD','price':price_number(price),'availability':schema_availability(static_product_data, available),'seller':{'@type':'Organization','name':'Bazar Dzair'}}}
     ld['offers']['hasMerchantReturnPolicy']=dict(RETURN_POLICY_LD)
+    ld['offers']['shippingDetails']=json.loads(json.dumps(SHIPPING_LD))
     if price_valid_until:
         ld['offers']['priceValidUntil']=price_valid_until
     if aggregate_rating:
@@ -772,6 +860,8 @@ def inject_product_seo_fr(template, name_fr, desc_fr, url_fr, price, img, images
         )
     static_body=static_product_html_fr(name_fr, desc_fr, price, images or [img], available, badge=badge, old_price=old_price)
     out=out.replace('<div class="loading" data-i18n="product_loading">⏳ جاري تحميل المنتج...</div>',static_body,1)
+    out=out.replace('<div id="descCard" class="desc-card"></div>',static_desc_card(desc_fr,'fr'),1)
+    out=inject_social_meta(out,name_fr,d155,img)
     return out
 
 
@@ -808,6 +898,15 @@ rating_index=build_rating_index(collection_where_eq('reviews', 'approved', True)
 # صفحات /product/ و/fr/ والفئات تُحذف وتُنشر محذوفة. نوقف التشغيل بخطأ صريح قبل أي حذف.
 if not products:
     raise SystemExit('ERROR: no published products fetched from Firestore; aborting before deleting generated pages.')
+
+# خريطة {الاسم العربي: الاسم الفرنسي} ملف ثابت صغير يقرؤه i18n.js في الصفحة الرئيسية عند اللغة الفرنسية،
+# فلا يحتاج كل زائر إلى قراءة Firestore (وهي تستهلك الحصة اليومية).
+_names_fr={}
+for _p in products:
+    _ar=str(_p.get('name') or _p.get('product') or '').strip()
+    _fr=str(_p.get('name_fr') or '').strip()
+    if _ar and _fr: _names_fr[_ar]=_fr
+(root/'names-fr.json').write_text(json.dumps(_names_fr,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
 
 # Reset only generated SEO folders; never touch the live store files.
 # fr/product/ هو مجلد مولَّد بالكامل من هذا السكربت (مرحلة 2: نسخة فرنسية ثابتة من
