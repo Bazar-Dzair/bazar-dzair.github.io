@@ -7,7 +7,7 @@
    - صور Cloudinary: من التخزين مباشرة ثم تحديث صامت (بحد أقصى 150 صورة).
    لا يلمس أبدًا: لوحة التحكم، الطلبات (POST)، Firestore، الـ Worker، أو أي طلب آخر.
    لا يخزّن أي استجابة تحمل Cache-Control: no-store. */
-const VERSION = 'bazar-v2';
+const VERSION = 'bazar-v3'; // رُفع الرقم لتفريغ ملفات JS/CSS القديمة المخزّنة عند الزوار
 const PAGES = VERSION + '-pages';
 const ASSETS = VERSION + '-assets';
 const IMAGES = VERSION + '-images';
@@ -98,6 +98,23 @@ async function staleWhileRevalidate(request, cacheName, max) {
   return update;
 }
 
+// ملفات الكود (JS/CSS): الشبكة أولًا مع تحقق شرطي (304 رخيص) ومهلة 3 ثوانٍ، وإلا النسخة المخزّنة.
+// السبب: صفحات المنتجات الثابتة قد تحمل ?v= قديمًا، وكان cacheFirst يُبقي نسخة JS قديمة للأبد فلا يظهر أي تعديل جديد.
+async function codeNetworkFirst(request) {
+  const cache = await caches.open(ASSETS);
+  const network = fetch(request, { cache: 'no-cache' }).then((res) => {
+    if (res && res.ok && cacheable(res)) cache.put(request, res.clone());
+    return res;
+  });
+  try {
+    return await Promise.race([network, timeout(NAV_TIMEOUT)]);
+  } catch (e) {
+    const cached = await cache.match(request);
+    if (cached) { network.catch(() => {}); return cached; }
+    return network;
+  }
+}
+
 async function cacheFirst(request) {
   const cache = await caches.open(ASSETS);
   const cached = await cache.match(request);
@@ -129,7 +146,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (['script', 'style', 'font', 'image', 'manifest'].includes(req.destination)) {
+  if (req.destination === 'script' || req.destination === 'style') {
+    event.respondWith(codeNetworkFirst(req).catch(() => fetch(req)));
+    return;
+  }
+
+  if (['font', 'image', 'manifest'].includes(req.destination)) {
     event.respondWith(
       (url.searchParams.has('v') ? cacheFirst(req) : staleWhileRevalidate(req, ASSETS))
         .catch(() => fetch(req))
