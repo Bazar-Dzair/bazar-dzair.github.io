@@ -221,97 +221,27 @@ const shippingOfficeSelect=document.getElementById("shippingOfficeSelect");
   if(homeMenu) homeMenu.innerHTML=Object.entries(homeCompanyLabels).map(([v,l])=>carrierOptionHtml(v,l,false)).join("");
   if(officeMenu) officeMenu.innerHTML=Object.entries(officeCompanyLabels).map(([v,l])=>carrierOptionHtml(v,l,false)).join("");
 })();
-// ===== طريقة التوصيل داخل "إنشاء منتج" — اختيار واحد من 3: باب الدار / المكتب / سعر توصيل خاص =====
-// "باب الدار" تُظهر شركات باب الدار، "المكتب" تُظهر شركات المكتب، و"سعر خاص" تُظهر إعدادات السعر الخاص بالمنتج.
+// ===== طريقة التوصيل داخل "إنشاء منتج" — اختيار واحد فقط: باب الدار أو المكتب =====
+// عند اختيار "باب الدار" تظهر فقط شركات باب الدار، وعند اختيار "المكتب" تظهر فقط شركات المكتب.
 const deliveryMethodHomeRadio=document.getElementById("deliveryMethodHome");
 const deliveryMethodOfficeRadio=document.getElementById("deliveryMethodOffice");
 const deliveryMethodHomeFields=document.getElementById("deliveryMethodHomeFields");
 const deliveryMethodOfficeFields=document.getElementById("deliveryMethodOfficeFields");
-const deliveryMethodSpecialRadio=document.getElementById("deliveryMethodSpecial");
-const deliveryMethodSpecialFields=document.getElementById("deliveryMethodSpecialFields");
+window.updateDeliveryMethodUI=function(){
+  const isOffice=!!(deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked);
+  if(deliveryMethodHomeFields) deliveryMethodHomeFields.style.display=isOffice?"none":"block";
+  if(deliveryMethodOfficeFields) deliveryMethodOfficeFields.style.display=isOffice?"block":"none";
+};
 function currentDeliveryMethod(){
-  if(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked) return "special";
   return (deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked)?"office":"home";
 }
-window.updateDeliveryMethodUI=function(){
-  const m=currentDeliveryMethod();
-  if(deliveryMethodHomeFields) deliveryMethodHomeFields.style.display=m==="home"?"block":"none";
-  if(deliveryMethodOfficeFields) deliveryMethodOfficeFields.style.display=m==="office"?"block":"none";
-  if(deliveryMethodSpecialFields) deliveryMethodSpecialFields.style.display=m==="special"?"block":"none";
-  if(m==="special"&&window.updateProductSpecialUI) window.updateProductSpecialUI();
-};
 function setDeliveryMethod(method){
-  const m=["office","special"].includes(method)?method:"home";
-  if(deliveryMethodHomeRadio) deliveryMethodHomeRadio.checked=m==="home";
-  if(deliveryMethodOfficeRadio) deliveryMethodOfficeRadio.checked=m==="office";
-  if(deliveryMethodSpecialRadio) deliveryMethodSpecialRadio.checked=m==="special";
+  const isOffice=method==="office";
+  if(deliveryMethodHomeRadio) deliveryMethodHomeRadio.checked=!isOffice;
+  if(deliveryMethodOfficeRadio) deliveryMethodOfficeRadio.checked=isOffice;
   window.updateDeliveryMethodUI();
 }
 window.updateDeliveryMethodUI();
-// ===== سعر توصيل خاص بالمنتج (shippingSpecial): mode = "free"|"price"|"wilaya" — يُحفظ فقط عند اختيار طريقة "سعر توصيل خاص" =====
-// free = مجاني لكل الولايات، price = سعر ثابت لكل الولايات، wilaya = أسعار/مجاني لولايات محددة (perWilaya).
-const psModeSel=document.getElementById("psMode");
-const psPriceInput=document.getElementById("psPrice");
-const psRowsBox=document.getElementById("psWilayaRows");
-window.updateProductSpecialUI=function(){
-  const m=psModeSel?psModeSel.value:"";
-  document.getElementById("psPriceWrap")?.classList.toggle("hidden",m!=="price");
-  document.getElementById("psWilayaWrap")?.classList.toggle("hidden",m!=="wilaya");
-  if(m==="wilaya"&&psRowsBox&&!psRowsBox.children.length) window.psAddWilayaRow();
-};
-window.psAddWilayaRow=function(code,kind,price){
-  if(!psRowsBox)return;
-  const row=document.createElement("div");
-  row.className="ps-row";
-  const opts=wilayas.map((name,i)=>{const c=shippingRateCode(i);return `<option value="${c}" ${c===code?"selected":""}>${c} - ${escapeAttr(name)}</option>`;}).join("");
-  row.innerHTML=`<select class="ps-wsel" data-ps="code"><option value="">اختر الولاية</option>${opts}</select>
-    <select data-ps="kind" onchange="this.closest('.ps-row').querySelector('[data-ps=price]').disabled=this.value==='free'"><option value="price" ${kind!=="free"?"selected":""}>💰 سعر</option><option value="free" ${kind==="free"?"selected":""}>🎁 مجاني</option></select>
-    <input data-ps="price" type="number" min="0" step="50" placeholder="دج" value="${kind==="free"||price==null?"":escapeAttr(price)}" ${kind==="free"?"disabled":""}>
-    <button class="ps-del" type="button" onclick="this.closest('.ps-row').remove()">✕</button>`;
-  psRowsBox.appendChild(row);
-};
-function setProductSpecial(sp){
-  sp=sp&&typeof sp==="object"?sp:{};
-  const mode=["free","price","wilaya"].includes(sp.mode)?sp.mode:"";
-  if(psModeSel)psModeSel.value=mode||"price";
-  if(psPriceInput)psPriceInput.value=mode==="price"&&sp.price!=null?sp.price:"";
-  if(psRowsBox){
-    psRowsBox.innerHTML="";
-    if(mode==="wilaya"&&sp.perWilaya&&typeof sp.perWilaya==="object"){
-      Object.keys(sp.perWilaya).sort().forEach(c=>{const w=sp.perWilaya[c]||{};window.psAddWilayaRow(c,w.mode==="free"?"free":"price",w.price);});
-    }
-  }
-  window.updateProductSpecialUI();
-}
-// يعيد {value} أو {error}
-function collectProductSpecial(){
-  // السعر الخاص لا يُحفظ ولا يُتحقق منه إلا إذا اختار الأدمن طريقة "سعر توصيل خاص"
-  if(currentDeliveryMethod()!=="special")return{value:{mode:""}};
-  const mode=psModeSel?psModeSel.value:"price";
-  if(mode==="free")return{value:{mode:"free"}};
-  if(mode==="price"){
-    const v=psPriceInput?psPriceInput.value:"";
-    if(v===""||!(Number(v)>=0))return{error:"أدخل سعر التوصيل الثابت لهذا المنتج."};
-    return{value:{mode:"price",price:Number(v)}};
-  }
-  if(mode==="wilaya"){
-    const per={};
-    for(const row of psRowsBox.querySelectorAll(".ps-row")){
-      const code=row.querySelector('[data-ps="code"]').value;
-      const kind=row.querySelector('[data-ps="kind"]').value;
-      const pv=row.querySelector('[data-ps="price"]').value;
-      if(!code)continue;
-      if(kind==="free")per[code]={mode:"free",price:0};
-      else{
-        if(pv===""||!(Number(pv)>=0))return{error:"أدخل سعر التوصيل للولاية رقم "+code+" أو اجعلها مجانية."};
-        per[code]={mode:"price",price:Number(pv)};
-      }
-    }
-    if(!Object.keys(per).length)return{error:"أضف ولاية واحدة على الأقل للسعر الخاص، أو غيّر النوع."};
-    return{value:{mode:"wilaya",perWilaya:per}};
-  }
-  return{value:{mode:""}};
-}
 function setMultiSelectValue(wrap,val){
   if(!wrap)return;
   const codes=new Set(String(val||"").split(",").map(v=>v.trim()).filter(Boolean));
@@ -496,7 +426,7 @@ onAuthStateChanged(auth,u=>{document.body.classList.remove("auth-check");
 // الرابط الثابت للتصنيف (/product-category/<slug>/): نفس ترتيب الأولوية في index.html و scripts/generate_static_products.py.
 // slug المحفوظ أولًا (لا يتغيّر بتعديل الاسم)، وإلا الاشتقاق القديم من name_fr ثم المعرّف.
 function categorySlugOf(c){return frSlug(c&&c.slug)||frSlug(c&&c.name_fr)||frSlug(c&&c.key)||"categorie";}
-function categoryKeySafe(value){return String(value||"").trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9\-_]+/g,"-").replace(/^-+|-+$/g,"").replace(/-{2,}/g,"-");}
+function categoryKeySafe(value){return String(value||"").trim().toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}\-_]+/gu,"-").replace(/^-+|-+$/g,"");}
 function renderCategorySelect(selectedValue){if(!categoryInput)return;const current=selectedValue!==undefined?String(selectedValue):String(categoryInput.value||"");categoryInput.innerHTML=categories.map(c=>`<option value="${esc(c.key)}">${esc(c.icon||"🛍️")} ${esc(c.name)}</option>`).join("");if(categories.some(c=>String(c.key)===current))categoryInput.value=current;else if(categories.length)categoryInput.value=categories[0].key;}
 function renderCategories(){const box=document.getElementById("categoriesList");if(!box)return;if(!categories.length){box.innerHTML='<div class="empty-card">لا توجد فئات حاليًا.<br><button class="edit-cat" type="button" style="margin-top:10px" onclick="window.restoreDefaultCategories()">🔄 استعادة الفئات الافتراضية</button><br><small style="color:#888">أضف فئة جديدة بنفسك، أو اضغط الزر أعلاه لاستعادة القائمة الجاهزة — لا شيء يُضاف تلقائيًا بلا ضغطك على الزر.</small></div>';renderCategorySelect("");return}box.innerHTML=categories.map(c=>`<div class="category-row"${c.hidden?' style="opacity:.55"':''}><div class="category-info"><span class="category-icon">${esc(c.icon||"🛍️")}</span><div><b>${esc(c.name)}${c.hidden?' <span style="font-weight:400;font-size:11px;color:#c62828">(مخفية)</span>':''}</b>${c.name_fr?`<small style="display:block;color:#888">FR: ${esc(c.name_fr)}</small>`:''}<small>${esc(c.key)}</small><small dir="ltr" style="display:block;color:#888">/product-category/${esc(categorySlugOf(c))}/</small></div></div><div class="category-actions"><button class="edit-cat" type="button" style="${c.hidden?'background:#eafaf0;color:#1a7d3c':'background:#fff7e6;color:#a15c00'}" onclick="toggleCategoryVisibility('${esc(c.key)}')">${c.hidden?'👁️ إظهار':'🙈 إخفاء'}</button><button class="edit-cat" type="button" onclick="editCategory('${esc(c.key)}')">✏️ تعديل</button><button class="delete-cat" type="button" onclick="deleteCategory('${esc(c.key)}')">🗑️ حذف</button></div></div>`).join("");renderCategorySelect(categoryInput?.value||"");}
 window.toggleCategoryVisibility=async key=>{const c=categories.find(x=>String(x.key)===String(key));if(!c)return;const newHidden=!c.hidden;try{await setDoc(doc(db,"categories",key),{hidden:newHidden,updatedAt:serverTimestamp()},{merge:true});await loadCategories()}catch(e){console.error(e);alert("تعذر تحديث حالة الفئة: "+(e.message||"خطأ غير معروف"))}};
@@ -523,11 +453,11 @@ window.restoreDefaultCategories=async function(){
     show(added?`تمت إضافة ${added} فئة ✅`:"كل الفئات الافتراضية موجودة أصلًا","ok");
   }catch(e){console.error(e);alert("تعذرت استعادة الفئات: "+(e.message||"خطأ غير معروف"))}
 };
-async function loadCategories(){const box=document.getElementById("categoriesList");try{let snap=await getDocs(collection(db,"categories"));snap=await consolidateDuplicateCategories(snap);categories=normalizeCategoryList(snap.docs.map(d=>({key:d.id,...(d.data()||{})})));renderCategorySelect();renderCategories()}catch(e){console.error("categories load",e);categories=[];if(box)box.innerHTML='<div class="empty-card">❌ تعذر تحميل التصنيفات. تحقق من اتصال Firebase والصلاحيات.</div>'}}
+async function loadCategories(){const box=document.getElementById("categoriesList");try{let snap=await getDocs(collection(db,"categories"));snap=await consolidateDuplicateCategories(snap);categories=normalizeCategoryList(snap.docs.map(d=>({key:d.id,...(d.data()||{})})));renderCategories()}catch(e){console.error("categories load",e);categories=[];if(box)box.innerHTML='<div class="empty-card">❌ تعذر تحميل التصنيفات. تحقق من اتصال Firebase والصلاحيات.</div>'}}
 window.openCategoryForm=()=>{document.getElementById("categoryForm")?.classList.remove("hidden");document.getElementById("categoryId").value="";document.getElementById("categoryName").value="";document.getElementById("categoryNameFr").value="";document.getElementById("categoryKey").value="";document.getElementById("categoryIcon").value="🛍️";document.getElementById("categoryDescription").value="";document.getElementById("categoryDescriptionFr").value="";document.getElementById("categoryName").focus()};
 window.closeCategoryForm=()=>document.getElementById("categoryForm")?.classList.add("hidden");
 window.editCategory=key=>{const c=categories.find(x=>String(x.key)===String(key));if(!c)return;document.getElementById("categoryForm")?.classList.remove("hidden");document.getElementById("categoryId").value=c.key;document.getElementById("categoryName").value=c.name||"";document.getElementById("categoryNameFr").value=c.name_fr||"";document.getElementById("categoryKey").value=c.key||"";document.getElementById("categoryIcon").value=c.icon||categoryIconFor(c.name);document.getElementById("categoryDescription").value=c.description||"";document.getElementById("categoryDescriptionFr").value=c.description_fr||"";document.getElementById("categoryName").focus()};
-window.saveCategory=async()=>{const oldKey=document.getElementById("categoryId").value.trim(),name=document.getElementById("categoryName").value.trim(),name_fr=document.getElementById("categoryNameFr").value.trim(),typedKey=document.getElementById("categoryKey").value.trim(),key=(oldKey&&typedKey===oldKey)?oldKey:(categoryKeySafe(typedKey||name_fr)||"cat-"+Date.now().toString(36)),icon=document.getElementById("categoryIcon").value.trim()||categoryIconFor(name),description=document.getElementById("categoryDescription").value.trim(),description_fr=document.getElementById("categoryDescriptionFr").value.trim(),status=document.getElementById("categoryStatus");if(!name||!key){if(status){status.textContent="اكتب اسم الفئة والمعرّف.";status.className="status err"}return}try{const existing=await getDoc(doc(db,"categories",key));if(existing.exists()&&key!==oldKey){if(status){status.textContent="هذا المعرّف موجود مسبقًا. اختر معرّفًا آخر.";status.className="status err"}return}
+window.saveCategory=async()=>{const oldKey=document.getElementById("categoryId").value.trim(),name=document.getElementById("categoryName").value.trim(),name_fr=document.getElementById("categoryNameFr").value.trim(),key=categoryKeySafe(document.getElementById("categoryKey").value.trim()||name),icon=document.getElementById("categoryIcon").value.trim()||categoryIconFor(name),description=document.getElementById("categoryDescription").value.trim(),description_fr=document.getElementById("categoryDescriptionFr").value.trim(),status=document.getElementById("categoryStatus");if(!name||!key){if(status){status.textContent="اكتب اسم الفئة والمعرّف.";status.className="status err"}return}try{const existing=await getDoc(doc(db,"categories",key));if(existing.exists()&&key!==oldKey){if(status){status.textContent="هذا المعرّف موجود مسبقًا. اختر معرّفًا آخر.";status.className="status err"}return}
   const all=await getDocs(collection(db,"categories"));
   const sig=categoryNameSignature(name);
   const duplicate=all.docs.map(d=>({key:d.id,name:String(d.data()?.name||"").trim()}))
@@ -2560,8 +2490,6 @@ window.save=async()=>{
  try{
   const currentPrice=Number(priceInput?.value||0);
   const enteredOldPrice=Number(oldPriceInput?.value||0);
-  const productSpecial=collectProductSpecial();
-  if(productSpecial.error){show(productSpecial.error,"err");return;}
   let data={
     name:nameInput?.value.trim()||"",
     name_fr:nameFrInput?.value.trim()||"",
@@ -2571,7 +2499,7 @@ window.save=async()=>{
     sku:skuInput?.value.trim()||"",
     price:currentPrice,
     oldPrice:enteredOldPrice>currentPrice?enteredOldPrice:0,
-    category:categoryInput?.value||"",
+    category:categoryInput?.value||"tools",
     stock:Number(stockInput?.value),
     published:publishedInput?.checked!==false,
     featured:featuredInput?.checked===true,
@@ -2585,7 +2513,6 @@ window.save=async()=>{
     deliveryMethod:currentDeliveryMethod(),
     shippingHome:currentDeliveryMethod()==="home"?(shippingHomeSelect?.dataset.value||""):"",
     shippingOffice:currentDeliveryMethod()==="office"?(shippingOfficeSelect?.dataset.value||""):"",
-    shippingSpecial:productSpecial.value||{mode:""},
     image:"",
     images:[],
     updatedAt:serverTimestamp()
@@ -2593,9 +2520,6 @@ window.save=async()=>{
 
   if(!data.name||data.price<0||data.stock<0||!selectedImages.length){
     show("أكمل بيانات المنتج المطلوبة وأضف صورة واحدة على الأقل.","err");return;
-  }
-  if(!data.category||!categories.some(c=>String(c.key)===String(data.category))){
-    show("اختر تصنيف المنتج من القائمة (إن أضفت تصنيفاً جديداً حديثاً حدّث الصفحة وأعد المحاولة).","err");return;
   }
   if(enteredOldPrice>0 && enteredOldPrice<=currentPrice){
     show("السعر القديم يجب أن يكون أكبر من السعر الحالي حتى يظهر التخفيض.","err");return;
@@ -2694,7 +2618,6 @@ window.editProduct=id=>{
  setMultiSelectValue(shippingOfficeSelect,p.shippingOffice||"");
  // منتجات قديمة بدون طريقة توصيل محفوظة: نخمّن الطريقة من البيانات الموجودة حتى لا تتعطل عند التعديل.
  setDeliveryMethod(p.deliveryMethod||((!p.shippingHome&&p.shippingOffice)?"office":"home"));
- setProductSpecial(p.shippingSpecial);
  document.getElementById("backToProductsBtn")?.classList.remove("hidden");
  try{sessionStorage.setItem("bazarAdminView","product");sessionStorage.setItem("bazarEditingProduct",id);}catch(e){}
  showView("product",document.querySelector('.nav-item[data-view="product"]'),false);
@@ -2746,7 +2669,6 @@ window.resetForm=()=>{
  setMultiSelectValue(shippingHomeSelect,"");
  setMultiSelectValue(shippingOfficeSelect,"");
  setDeliveryMethod("home");
- setProductSpecial(null);
  document.getElementById("backToProductsBtn")?.classList.add("hidden");
  try{sessionStorage.removeItem("bazarEditingProduct");}catch(e){}
  renderSelectedImages();

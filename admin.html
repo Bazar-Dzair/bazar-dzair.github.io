@@ -22,11 +22,11 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="admin-style.css?v=08296ca3" rel="stylesheet"/>
+<link href="admin-style.css?v=a1793e6d" rel="stylesheet"/>
 <style>/* أيقونات SVG للتصميم الجديد */.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}.nav-item .i,.logout-side .i,.store-mini .i{width:19px;height:19px}.nav-item,.logout-side,.store-mini{display:flex;align-items:center;gap:10px}.dash-stat-icon,.dash-hero-metric-ic,.dash-quick button span{display:inline-flex;align-items:center;justify-content:center}.dash-stat-icon .i{width:20px;height:20px}.dash-hero-metric .dash-hero-metric-ic{display:grid;place-items:center}.dash-hero-metric-ic .i{width:22px;height:22px}.dash-quick button span .i{width:19px;height:19px}.orange-btn,.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}.dash-panel-head h2,.dash-section-title{display:flex;align-items:center;gap:8px}.dash-panel-head h2 .i,.dash-section-title .i{color:#c2410c}.tips-rocket{display:flex;align-items:center;justify-content:center}.tips-rocket .i{width:28px;height:28px}.dash-hero-kicker{display:flex;align-items:center;gap:6px}</style>
 <!-- tokens.css يُحمَّل بعد الـ CSS الداخلي عمدًا حتى تطغى قيمه على :root أعلاه -->
 <link href="tokens.css?v=6482079b" rel="stylesheet"/>
-<link href="product-form-pro.css?v=8f3f22af" rel="stylesheet"/>
+<link href="product-form-pro.css?v=48a12bc8" rel="stylesheet"/>
 <style id="bazar-three-section-overrides">
 /* Bazar Dzair: three-section product form layout */
 #view-product .pf-layout{display:flex!important;flex-direction:column!important;gap:14px!important}
@@ -152,7 +152,6 @@
 <div class="delivery-method-toggle">
 <label class="delivery-method-opt"><input checked="" id="deliveryMethodHome" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="home"/><span>🏠 توصيل باب دار</span></label>
 <label class="delivery-method-opt"><input id="deliveryMethodOffice" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="office"/><span>🏤 توصيل للمكتب</span></label>
-<label class="delivery-method-opt delivery-method-opt-special"><input id="deliveryMethodSpecial" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="special"/><span>⭐ سعر توصيل خاص</span></label>
 </div>
 <div id="deliveryMethodHomeFields" style="margin-top:12px">
 <label>شركات التوصيل — باب الدار</label>
@@ -167,20 +166,6 @@
 <button class="multi-select-btn" onclick="toggleMultiSelect(this)" type="button">اختر شركة</button>
 <div class="multi-select-menu" id="shippingOfficeMenu"></div>
 </div>
-</div>
-<div class="ps-box" id="deliveryMethodSpecialFields" style="margin-top:12px;display:none">
-<label for="psMode">⭐ نوع السعر الخاص لهذا المنتج</label>
-<select id="psMode" onchange="window.updateProductSpecialUI()">
-<option value="price">💰 سعر ثابت لكل الولايات</option>
-<option value="free">🎁 توصيل مجاني لكل الولايات</option>
-<option value="wilaya">📍 سعر خاص لولايات محددة</option>
-</select>
-<div class="ps-price hidden" id="psPriceWrap"><input id="psPrice" min="0" placeholder="سعر التوصيل بالدج مثال: 400" step="50" type="number"/></div>
-<div class="ps-wilaya hidden" id="psWilayaWrap">
-<div id="psWilayaRows"></div>
-<button class="gray" onclick="window.psAddWilayaRow()" type="button">＋ إضافة ولاية</button>
-</div>
-<small class="hint">عند اختيار هذه الطريقة يرى الزبون في صفحة المنتج والسلة خيار «⭐ توصيل خاص» بالسعر الذي تحدده هنا بدل «باب الدار / المكتب». في وضع «ولايات محددة» تبقى الولايات غير المحددة بأسعارها العادية (باب الدار / المكتب).</small>
 </div>
 </div></div><div class="pf-subsection pf-descriptions"><div class="pf-section-head"><h2>وصف المنتج</h2><p>اكتب وصفاً واضحاً بالعربية والفرنسية عند الحاجة</p></div><div class="pf-description-grid"><div class="product-desc-half pf-description-field"><label>الوصف</label><textarea id="description" placeholder="اكتب وصفًا واضحًا للمنتج..."></textarea></div><div class="product-desc-half pf-description-field"><label>الوصف بالفرنسية (اختياري)</label><textarea id="description_fr" placeholder="Texte descriptif en français (facultatif)..."></textarea><small class="hint">إذا تركته فارغًا، يظهر الوصف العربي للزبون الفرنسي أيضًا.</small></div></div></div></section><section class="pf-section pf-group" data-group="03"><div class="pf-group-heading"><span class="pf-group-number">03</span><div><h2>خصائص المنتج وصوره</h2><p>الألوان والمقاسات والصور المتاحة</p></div></div><div class="pf-subsection pf-variants"><div class="pf-section-head"><h2>الألوان والمقاسات</h2><p>أضف الخيارات المتوفرة ليختارها الزبون قبل الطلب</p></div><div class="full variant-section pf-variants-inner">
 <div class="display-options-title"><b>🎨 الألوان والقياسات <span class="field-optional">اختياري</span></b><small>أضف الألوان أو القياسات المتوفرة ليختارها الزبون في صفحة المنتج قبل الطلب. اتركها فارغة إن كان المنتج لا يحتاجها.</small></div>
@@ -370,7 +355,6 @@
 <div class="shipping-type-toggle">
 <div class="shipping-type-card" id="shippingTabOffice" onclick="window.switchShippingTab('office')"><span class="st-left"><span class="st-icon">🏢</span> توصيل للمكتب</span><span class="st-count">58 ولاية</span></div>
 <div class="shipping-type-card active" id="shippingTabHome" onclick="window.switchShippingTab('home')"><span class="st-left"><span class="st-icon">🏠</span> توصيل باب دار</span><span class="st-count">58 ولاية</span></div>
-<div class="shipping-type-card" id="shippingTabSpecial" onclick="window.switchShippingTab('special')"><span class="st-left"><span class="st-icon">⭐</span> أسعار خاصة</span><span class="st-count" id="shippingSpecialCount">0 مفعّلة</span></div>
 </div>
 <div class="shipping-rates-toolbar">
 <div class="search-wrap"><span class="search-ic">🔎</span><input id="shippingRatesSearch" oninput="filterShippingRatesTable()" placeholder="ابحث عن ولاية بالاسم أو الرقم..."/></div>
@@ -412,15 +396,6 @@
 </div>
 <button class="shipping-more-btn" id="shippingMoreOffice" onclick="window.toggleShippingMore('office')" style="display:none" type="button">▼ عرض المزيد</button>
 </div>
-<div class="shipping-rates-section hidden" id="shippingSectionSpecial">
-<h2 class="shipping-rates-section-title">⭐ أسعار التوصيل الخاصة <small style="font-weight:600;color:#8b94a1;font-size:11px">(تتغلّب على السعر العادي)</small></h2>
-<p class="hint" style="margin:0 0 10px">لأي ولاية: اختر «سعر خاص» وحدد المبلغ، أو «توصيل مجاني». عند اختيار «بدون» يُستعمل السعر العادي. السعر الخاص يُطبَّق فقط على طرق التوصيل المتوفرة أصلاً لتلك الولاية.</p>
-<div class="shipping-rates-panel">
-<div class="shipping-rates-head cols-special"><div>رقم</div><div>الولاية</div><div>النوع</div><div>السعر الخاص (دج)</div><div>ينطبق على</div></div>
-<div id="shippingRatesBodySpecial"><div class="empty-card">⏳ جاري تحميل الأسعار...</div></div>
-</div>
-<button class="shipping-more-btn" id="shippingMoreSpecial" onclick="window.toggleShippingMore('special')" style="display:none" type="button">▼ عرض المزيد</button>
-</div>
 </div>
 </section>
 <section class="view hidden" id="view-sections"><div class="page-head"><div><h1>أقسام المتجر</h1><p>تحكم في الأقسام الرئيسية التي تريد عرضها في واجهة المتجر.</p></div></div><div class="panel"><div class="section-admin-list" id="sectionsAdmin"><div class="empty-card">⏳ جاري التحميل...</div></div><div class="form-actions"><button class="green" onclick="saveHomeSections()">💾 حفظ الأقسام</button><button class="gray" onclick="loadHomeSections()">↻ إعادة تحميل</button></div></div></section>
@@ -434,7 +409,7 @@
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
 <script src="admin-init.js?v=708c1124"></script>
-<script src="admin-app.js?v=c1eab0dd" type="module"></script>
+<script src="admin-app.js?v=22679c9c" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
