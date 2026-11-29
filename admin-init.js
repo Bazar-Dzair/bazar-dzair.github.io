@@ -423,7 +423,7 @@ function buildDefaultShippingRates(){
   const out={};
   wilayas.forEach((name,i)=>{
     const code=shippingRateCode(i);
-    out[code]={home:legacyShippingPrices[code]??"",homeCompany:"dhd,noest,48hr",office:legacyOfficeShippingPrices[code]??"",officeCompany:"dhd",duration:""};
+    out[code]={home:legacyShippingPrices[code]??"",homeCompany:"dhd,noest,48hr",office:legacyOfficeShippingPrices[code]??"",officeSpecial:"",officeCompany:"dhd",duration:""};
   });
   return out;
 }
@@ -480,11 +480,12 @@ function renderShippingRatesTable(){
   }).join("");
   boxOffice.innerHTML=wilayas.map((name,i)=>{
     const code=shippingRateCode(i);
-    const r=shippingRatesData[code]||{office:"",officeCompany:""};
+    const r=shippingRatesData[code]||{office:"",officeSpecial:"",officeCompany:""};
     return `<div class="shipping-rate-row cols-office" data-name="${escapeAttr(name)}" data-code="${code}">
       <div class="src-cell src-num">${code}</div>
       <div class="src-cell src-name">${escapeAttr(name)}</div>
       <div class="src-cell"><input type="number" min="0" step="50" data-field="office" data-code="${code}" value="${escapeAttr(r.office)}" placeholder="دج"></div>
+      <div class="src-cell"><input type="number" min="0" step="50" data-field="officeSpecial" data-code="${code}" value="${escapeAttr(r.officeSpecial??"")}" placeholder="اختياري"></div>
       <div class="src-cell src-company"><select data-field="officeCompany" data-code="${code}">
         <option value="">غير متوفر</option>
         ${Object.entries(officeCompanyLabels).map(([v,l])=>`<option value="${v}" ${r.officeCompany===v?"selected":""}>${l}</option>`).join("")}
@@ -557,9 +558,11 @@ window.saveShippingRates=async function(){
       const code=row.dataset.code;
       const office=row.querySelector('[data-field="office"]').value;
       const officeCompany=row.querySelector('[data-field="officeCompany"]').value;
+      const officeSpecial=row.querySelector('[data-field="officeSpecial"]').value;
       rates[code]={
         ...(rates[code]||{}),
         office:office===""?"":Number(office),
+        officeSpecial:officeSpecial===""?"":Number(officeSpecial),
         officeCompany
       };
     });

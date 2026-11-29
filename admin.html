@@ -166,6 +166,8 @@
 <button class="multi-select-btn" onclick="toggleMultiSelect(this)" type="button">اختر شركة</button>
 <div class="multi-select-menu" id="shippingOfficeMenu"></div>
 </div>
+<label class="check-option" style="margin-top:12px"><input id="useSpecialOfficePrice" type="checkbox"/><span>🏷️ استعمال سعر التوصيل الخاص بالمكتب لهذا المنتج</span></label>
+<small class="hint" style="display:block;margin-top:6px">يُطبَّق «السعر الخاص» (من أسعار التوصيل ← المكتب) على هذا المنتج فقط. إذا لم تُدخل سعرًا خاصًا لولاية ما، يُستعمل سعر المكتب العادي.</small>
 </div>
 </div></div><div class="pf-subsection pf-descriptions"><div class="pf-section-head"><h2>وصف المنتج</h2><p>اكتب وصفاً واضحاً بالعربية والفرنسية عند الحاجة</p></div><div class="pf-description-grid"><div class="product-desc-half pf-description-field"><label>الوصف</label><textarea id="description" placeholder="اكتب وصفًا واضحًا للمنتج..."></textarea></div><div class="product-desc-half pf-description-field"><label>الوصف بالفرنسية (اختياري)</label><textarea id="description_fr" placeholder="Texte descriptif en français (facultatif)..."></textarea><small class="hint">إذا تركته فارغًا، يظهر الوصف العربي للزبون الفرنسي أيضًا.</small></div></div></div></section><section class="pf-section pf-group" data-group="03"><div class="pf-group-heading"><span class="pf-group-number">03</span><div><h2>خصائص المنتج وصوره</h2><p>الألوان والمقاسات والصور المتاحة</p></div></div><div class="pf-subsection pf-variants"><div class="pf-section-head"><h2>الألوان والمقاسات</h2><p>أضف الخيارات المتوفرة ليختارها الزبون قبل الطلب</p></div><div class="full variant-section pf-variants-inner">
 <div class="display-options-title"><b>🎨 الألوان والقياسات <span class="field-optional">اختياري</span></b><small>أضف الألوان أو القياسات المتوفرة ليختارها الزبون في صفحة المنتج قبل الطلب. اتركها فارغة إن كان المنتج لا يحتاجها.</small></div>
@@ -391,7 +393,7 @@
 <button class="outline-action bd-btn bd-btn-outline" onclick="applyBulkShippingCompany('office')" type="button">تطبيق</button>
 </div>
 <div class="shipping-rates-panel">
-<div class="shipping-rates-head cols-office"><div>رقم</div><div>الولاية</div><div>السعر (دج)</div><div>الشركة</div></div>
+<div class="shipping-rates-head cols-office"><div>رقم</div><div>الولاية</div><div>السعر (دج)</div><div>سعر خاص (دج)</div><div>الشركة</div></div>
 <div id="shippingRatesBodyOffice"><div class="empty-card">⏳ جاري تحميل الأسعار...</div></div>
 </div>
 <button class="shipping-more-btn" id="shippingMoreOffice" onclick="window.toggleShippingMore('office')" style="display:none" type="button">▼ عرض المزيد</button>

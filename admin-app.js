@@ -215,6 +215,7 @@ const imageFilesInput=document.getElementById("imageFiles");
 const imageCountBox=document.getElementById("imageCount");
 const shippingHomeSelect=document.getElementById("shippingHomeSelect");
 const shippingOfficeSelect=document.getElementById("shippingOfficeSelect");
+const useSpecialOfficePriceInput=document.getElementById("useSpecialOfficePrice");
 (function initProductShippingMenus(){
   const homeMenu=document.getElementById("shippingHomeMenu");
   const officeMenu=document.getElementById("shippingOfficeMenu");
@@ -2513,6 +2514,7 @@ window.save=async()=>{
     deliveryMethod:currentDeliveryMethod(),
     shippingHome:currentDeliveryMethod()==="home"?(shippingHomeSelect?.dataset.value||""):"",
     shippingOffice:currentDeliveryMethod()==="office"?(shippingOfficeSelect?.dataset.value||""):"",
+    specialOfficePrice:currentDeliveryMethod()==="office"&&useSpecialOfficePriceInput?.checked===true,
     image:"",
     images:[],
     updatedAt:serverTimestamp()
@@ -2616,6 +2618,7 @@ window.editProduct=id=>{
  renderSelectedImages();
  setMultiSelectValue(shippingHomeSelect,p.shippingHome||"");
  setMultiSelectValue(shippingOfficeSelect,p.shippingOffice||"");
+ if(useSpecialOfficePriceInput)useSpecialOfficePriceInput.checked=p.specialOfficePrice===true;
  // منتجات قديمة بدون طريقة توصيل محفوظة: نخمّن الطريقة من البيانات الموجودة حتى لا تتعطل عند التعديل.
  setDeliveryMethod(p.deliveryMethod||((!p.shippingHome&&p.shippingOffice)?"office":"home"));
  document.getElementById("backToProductsBtn")?.classList.remove("hidden");
@@ -2668,6 +2671,7 @@ window.resetForm=()=>{
  selectedImages=[];
  setMultiSelectValue(shippingHomeSelect,"");
  setMultiSelectValue(shippingOfficeSelect,"");
+ if(useSpecialOfficePriceInput)useSpecialOfficePriceInput.checked=false;
  setDeliveryMethod("home");
  document.getElementById("backToProductsBtn")?.classList.add("hidden");
  try{sessionStorage.removeItem("bazarEditingProduct");}catch(e){}
