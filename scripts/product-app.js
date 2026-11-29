@@ -602,8 +602,18 @@ function renderVariantPickerInPlace(){
   if(holder&&product) holder.innerHTML=variantPickerHtml(product);
 }
 
+function bazarDebugBanner(){
+  // تشخيص: أضف ‎&dbg=1‎ لرابط المنتج لإظهار نسخة الكود الشغّال وطريقة التوصيل المحفوظة في المنتج.
+  try{
+    if(!/[?&]dbg=1/.test(location.search)) return;
+    let b=document.getElementById("bazarDbg");
+    if(!b){b=document.createElement("div");b.id="bazarDbg";b.style.cssText="position:fixed;z-index:99999;left:8px;right:8px;top:8px;background:#111;color:#0f0;font:12px/1.6 monospace;padding:8px 10px;border-radius:8px;direction:ltr;word-break:break-all";document.body.appendChild(b);}
+    b.textContent="build=special-v6 | deliveryMethod="+(product&&product.deliveryMethod)+" | specialDelivery="+JSON.stringify(product&&product.specialDelivery||null)+" | wilayas="+document.querySelectorAll('#wilaya option[value]:not([value=""])').length;
+  }catch(_e){}
+}
 function render(p){product=p;
 try{syncSpecialWilayaOptions();}catch(_e){}
+setTimeout(bazarDebugBanner,0);
 // tp: الاسم والوصف المعروضان للزبون حسب اللغة الحالية (name_fr/description_fr إن توفرا).
 // هذا للعرض فقط؛ بيانات الطلب المرسلة لاحقًا (Telegram/Firestore) تستعمل دائمًا product.name الأصلي.
 const tp=isFrenchProductPath
