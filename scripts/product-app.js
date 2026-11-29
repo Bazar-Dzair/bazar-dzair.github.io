@@ -1038,6 +1038,15 @@ function renderDeliveryRange(){
       host.parentNode.insertBefore(box,host);
     }
     const fr=document.documentElement.lang==="fr";
+    // «أسعار خاصة» للمنتج: سعر واحد لكل الولايات، يُعرض مباشرة دون الحاجة لأسعار الولايات في الإعدادات.
+    const spd=product?.specialDelivery;
+    if(spd&&(spd.type==="free"||spd.type==="home"||spd.type==="office")){
+      const spv=spd.type==="free"?0:Number(spd.price);
+      if(Number.isFinite(spv)&&spv>=0){
+        box.textContent=fr?("🚚 Frais de livraison : "+shipMoney(spv)+" pour toutes les wilayas, payés à la livraison."):("🚚 سعر التوصيل: "+shipMoney(spv)+" لكل الولايات، يُدفع عند الاستلام.");
+        return;
+      }
+    }
     const prices=[];
     const keys=new Set([...Object.keys(shippingRatesData||{}),...Object.keys(legacyShippingPrices||{}),...Object.keys(legacyOfficeShippingPrices||{})]);
     keys.forEach(w=>{ const o=computeDeliveryOptions(w); Object.values(o).forEach(x=>{ if(x&&typeof x.price==="number") prices.push(x.price); }); });
