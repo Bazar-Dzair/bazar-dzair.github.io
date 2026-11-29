@@ -41,7 +41,15 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
           for attempt in 1 2 3; do
-            python3 scripts/generate_static_products.py
+            rc=0
+            python3 scripts/generate_static_products.py || rc=$?
+            if [ "$rc" -eq 75 ]; then
+              # حصة Firestore اليومية نفدت: لا نُعيد المحاولة (تستهلك الحصة أكثر) ولا نفشل التشغيل.
+              echo '::warning::Firestore daily quota exhausted - skipped, published pages unchanged.'
+              exit 0
+            elif [ "$rc" -ne 0 ]; then
+              exit "$rc"
+            fi
             # ملف منتجات Google Merchant Center: يُبنى من الصفحات المولّدة للتو، فيجب أن يأتي بعد السكربت السابق
             python3 scripts/generate_merchant_feed.py
 
