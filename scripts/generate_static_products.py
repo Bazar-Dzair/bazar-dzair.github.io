@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, re, html, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import json, re, html, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
@@ -53,6 +53,10 @@ def ld_dumps(obj):
     return json.dumps(obj,ensure_ascii=False).replace('</','<\\/').replace('<!--','<\\u0021--')
 
 
+class QuotaExceeded(Exception):
+    """حصة قراءة Firestore اليومية نفدت (RESOURCE_EXHAUSTED). إعادة المحاولة لا تفيد وتستهلك وقت التشغيل فقط."""
+
+
 def fetch_json(req, tries=5):
     """طلب HTTP يعيد JSON مع إعادة محاولة ذكية.
     429 (Too Many Requests / نفاد حصة Firestore) و5xx وأخطاء الشبكة المؤقتة: ننتظر (Retry-After إن وُجد، وإلا
@@ -63,6 +67,12 @@ def fetch_json(req, tries=5):
             with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code!=429 and e.code<500: raise
+            if e.code==429:
+                try: _b=e.read().decode('utf-8','replace')
+                except Exception: _b=''
+                if 'RESOURCE_EXHAUSTED' in _b or 'Quota exceeded' in _b:
+                    # نفاد الحصة اليومية: لا فائدة من الانتظار 4 دقائق وإعادة القراءة (كل محاولة تُحتسب أيضًا).
+                    raise QuotaExceeded(_b[:300])
             if i==tries-1:
                 try: body=e.read().decode('utf-8','replace')[:300]
                 except Exception: body=''
@@ -897,8 +907,14 @@ def build_rating_index(reviews):
 
 
 root=Path(__file__).resolve().parents[1]
-products=[p for p in collection('products') if is_published(p) and (p.get('name') or p.get('product'))]
-categories=[c for c in collection('categories') if c.get('name')]
+try:
+    products=[p for p in collection('products') if is_published(p) and (p.get('name') or p.get('product'))]
+    categories=[c for c in collection('categories') if c.get('name')]
+except QuotaExceeded:
+    # لم يُكتب أي ملف بعد (القراءة تسبق كل كتابة): تبقى الصفحات المنشورة كما هي دون أي تلف.
+    # رمز الخروج 75 يلتقطه الـ workflow فيُنهي التشغيل بتحذير بدل فشل أحمر.
+    print('::warning title=Firestore quota exhausted::نفدت حصة القراءة اليومية (Spark = 50,000/يوم). لم يتغيّر أي ملف؛ تُعاد المحاولة في التشغيل المجدول التالي (تتجدد الحصة يوميًا ~09:00 بتوقيت الجزائر).')
+    sys.exit(75)
 # تقييمات الزبائن الحقيقية المنشورة فقط (approved==true)، لإضافة aggregateRating صحيح
 # داخل HTML الثابت من البداية بدل انتظار JS بعد التحميل (نفس مصدر الحقيقة الذي
 # يستعمله product.html، مجموعة reviews في Firestore — لا أرقام يدوية أبدًا).
