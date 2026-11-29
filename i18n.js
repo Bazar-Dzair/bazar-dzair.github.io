@@ -335,6 +335,44 @@
   var NAME_CACHE_PREFIX = "bazarNameFr:";
   var nameQueue = [], nameQueued = {}, nameBusy = false, nameQuotaHit = false, nameFlushTimer = null;
   var nameDone = {};   // ar -> fr (هذه الجلسة)
+  var nameMapReady = false;
+  var NAME_MAP_KEY = "bazarNameFrMap";
+  var FS_PRODUCTS_URL = "https://firestore.googleapis.com/v1/projects/bazar-dzair-33816/databases/(default)/documents/products";
+
+  // خريطة {الاسم العربي: الاسم الفرنسي} من حقل name_fr في Firestore مباشرة (حقلان فقط، خفيفة).
+  // السبب: كتالوج الـ Worker قد لا يُرجع name_fr، بينما صفحات المنتج تقرؤه من Firestore.
+  (function loadNameMap() {
+    if (getLang() !== "fr") return;
+    try {
+      var cached = JSON.parse(localStorage.getItem(NAME_MAP_KEY) || "null");
+      if (cached && typeof cached === "object") {
+        for (var k in cached) if (cached.hasOwnProperty(k) && cached[k]) nameDone[k] = cached[k];
+      }
+    } catch (_e) {}
+    var fresh = {};
+    function page(token) {
+      var url = FS_PRODUCTS_URL + "?pageSize=300&mask.fieldPaths=name&mask.fieldPaths=name_fr" +
+        (token ? "&pageToken=" + encodeURIComponent(token) : "");
+      return fetch(url).then(function (r) { if (!r.ok) throw new Error("fs " + r.status); return r.json(); })
+        .then(function (d) {
+          (d.documents || []).forEach(function (doc) {
+            var f = doc.fields || {};
+            var ar = f.name && f.name.stringValue ? String(f.name.stringValue).trim() : "";
+            var fr = f.name_fr && f.name_fr.stringValue ? String(f.name_fr.stringValue).trim() : "";
+            if (ar && fr) fresh[ar] = fr;
+          });
+          return d.nextPageToken ? page(d.nextPageToken) : null;
+        });
+    }
+    page(null).then(function () {
+      for (var k in fresh) if (fresh.hasOwnProperty(k)) nameDone[k] = fresh[k];
+      try { localStorage.setItem(NAME_MAP_KEY, JSON.stringify(fresh)); } catch (_e) {}
+      scheduleNameFlush();
+    }).catch(function () {}).then(function () {
+      nameMapReady = true;
+      pumpNames();
+    });
+  })();
 
   function hasArabic(str) { return /[\u0600-\u06FF]/.test(str); }
 
@@ -355,9 +393,10 @@
   }
 
   function pumpNames() {
-    if (nameBusy || !nameQueue.length || nameQuotaHit) return;
-    nameBusy = true;
+    if (!nameMapReady || nameBusy || !nameQueue.length || nameQuotaHit) return;
     var ar = nameQueue.shift();
+    if (nameDone[ar]) { setTimeout(pumpNames, 0); return; }
+    nameBusy = true;
     var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(ar.slice(0, 450)) + "&langpair=ar|fr";
     fetch(url).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       var out = d && d.responseData && d.responseData.translatedText;
