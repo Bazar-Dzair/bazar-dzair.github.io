@@ -126,8 +126,6 @@ const carrierLogos={"dhd":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAB
 function carrierCodes(v){return String(v||"").split(",").map(s=>s.trim()).filter(Boolean);}
 function carrierIntersect(a,b){const A=carrierCodes(a),B=carrierCodes(b);if(!A.length)return B;if(!B.length)return A;return A.filter(x=>B.includes(x));}
 let shippingRatesData={};
-// الأسعار الخاصة (settings/shipping -> special): {code:{mode:"price"|"free",price,scope:"all"|"home"|"office"}}
-let shippingSpecialData={};
 async function loadShippingRatesData(db){
   try{
     const {doc,getDoc}=await getFirebase();
@@ -135,9 +133,8 @@ async function loadShippingRatesData(db){
     if(snap.exists()){
       const d=snap.data();
       shippingRatesData=(d&&d.rates)||{};
-      shippingSpecialData=(d&&d.special)||{};
     }
-  }catch(e){shippingRatesData={};shippingSpecialData={};}
+  }catch(e){shippingRatesData={};}
 }
 const urlParams=new URLSearchParams(location.search);
 const queryId=urlParams.get("id");
@@ -662,7 +659,11 @@ function ensureSkeleton(){
   if(infoCol&&checkoutEl) infoCol.appendChild(checkoutEl);
 }
 ensureSkeleton();
-document.getElementById("photoWrap").innerHTML=`<div class="main-photo-box"><button class="gallery-arrow prev" onclick="galleryMove(-1)" aria-label="${esc(pt("gallery_prev"))}">‹</button><img id="mainProductPhoto" class="photo" onclick="openImageLightbox()" tabindex="0" role="button" src="${cldW(galleryImages[0],800)}"${mainSet(galleryImages[0])?` srcset="${mainSet(galleryImages[0])}" sizes="(max-width:900px) calc(100vw - 28px), 560px" width="800" height="800"`:""} fetchpriority="high" decoding="async" alt="${esc(name)}" onerror="this.removeAttribute('srcset');this.src='/logo.svg'" style="${available?"":"filter:grayscale(60%);opacity:.75"}"><button class="gallery-arrow next" onclick="galleryMove(1)" aria-label="${esc(pt("gallery_next"))}">›</button><span id="galleryCount" class="gallery-count">1 / ${galleryImages.length}</span></div><div id="productThumbs" class="thumbs">${galleryImages.map((im,i)=>`<button class="thumb ${i===0?'active':''}" onclick="galleryGo(${i})"><img src="${cldW(im,160)}" width="76" height="76" alt="${esc(name)} ${i+1}" loading="lazy" decoding="async" onerror="this.style.opacity=.35"></button>`).join('')}</div>`;
+{const __pw=document.getElementById("photoWrap");const __re=new Map();__pw.querySelectorAll("img").forEach(im=>{const u=im.getAttribute("src");if(u&&!__re.has(u))__re.set(u,im)});
+__pw.innerHTML=`<div class="main-photo-box"><button class="gallery-arrow prev" onclick="galleryMove(-1)" aria-label="${esc(pt("gallery_prev"))}">‹</button><img id="mainProductPhoto" class="photo" onclick="openImageLightbox()" tabindex="0" role="button" src="${cldW(galleryImages[0],800)}"${mainSet(galleryImages[0])?` srcset="${mainSet(galleryImages[0])}" sizes="(max-width:900px) calc(100vw - 28px), 560px" width="800" height="800"`:""} fetchpriority="high" decoding="async" alt="${esc(name)}" onerror="this.removeAttribute('srcset');this.src='/logo.svg'" style="${available?"":"filter:grayscale(60%);opacity:.75"}"><button class="gallery-arrow next" onclick="galleryMove(1)" aria-label="${esc(pt("gallery_next"))}">›</button><span id="galleryCount" class="gallery-count">1 / ${galleryImages.length}</span></div><div id="productThumbs" class="thumbs">${galleryImages.map((im,i)=>`<button class="thumb ${i===0?'active':''}" onclick="galleryGo(${i})"><img src="${cldW(im,160)}" width="76" height="76" alt="${esc(name)} ${i+1}" loading="lazy" decoding="async" onerror="this.style.opacity=.35"></button>`).join('')}</div>`;
+// إعادة استعمال عناصر <img> المحمَّلة أصلاً (نفس الرابط) بدل إنشاء عناصر جديدة: render() يُستدعى مرتين (بيانات الصفحة ثم Firestore)،
+// وإعادة إنشاء الصور كانت تُظهرها فارغة لحظة على الشبكات الضعيفة. لا نلمس src/srcset فلا يُعاد أي تحميل.
+__pw.querySelectorAll("img").forEach(ni=>{const u=ni.getAttribute("src"),o=__re.get(u);if(!o||o===ni)return;__re.delete(u);for(const a of Array.from(ni.attributes)){if(a.name!=="src"&&a.name!=="srcset"&&a.name!=="sizes")o.setAttribute(a.name,a.value);}ni.replaceWith(o);});}
 
 const badgeHtml=available?"":`<span class="badge-featured unavailable">${esc(pt("badge_unavailable"))}</span>`;
 // ===== Social proof تحت السعر: لا يظهر أي شيء إلا إذا وُجدت تقييمات حقيقية منشورة (لا أرقام مختلقة). =====
@@ -998,59 +999,26 @@ function computeAvail(prod,wil){
   const inter=carrierIntersect(prod,wil);
   return {available:inter.length>0,codes:inter};
 }
-// سعر "التوصيل الخاص" لهذا المنتج (طريقة التوصيل الثالثة product.deliveryMethod==="special"):
-// يعيد رقمًا (0 = مجاني) أو null إن لم يكن للولاية سعر خاص (وضع "ولايات محددة").
-function productSpecialPrice(w){
-  const ps=product&&product.shippingSpecial;
-  if(!ps||typeof ps!=="object") return null;
-  if(ps.mode==="free") return 0;
-  if(ps.mode==="price"){const n=Number(ps.price);return (ps.price===""||ps.price==null||!(n>=0))?null:n;}
-  if(ps.mode==="wilaya"&&ps.perWilaya&&ps.perWilaya[w]){
-    const x=ps.perWilaya[w];
-    if(x.mode==="free") return 0;
-    if(x.mode==="price"){const n=Number(x.price);return (x.price===""||x.price==null||!(n>=0))?null:n;}
-  }
-  return null;
-}
-// السعر الخاص العام لولاية ونوع توصيل (من تبويب «أسعار خاصة» في لوحة التحكم): رقم (0 = مجاني) أو null
-function specialShipPrice(w,type){
-  const sp=shippingSpecialData&&shippingSpecialData[w];
-  if(!sp||(sp.mode!=="price"&&sp.mode!=="free")) return null;
-  if(sp.scope==="home"&&type!=="home") return null;
-  if(sp.scope==="office"&&type!=="office") return null;
-  if(sp.mode==="free") return 0;
-  const n=Number(sp.price);
-  return (sp.price===""||sp.price==null||!(n>=0))?null:n;
-}
-// عرض سعر التوصيل: «مجاني» عندما يكون 0
-function shipMoney(n){return Number(n)===0?(document.documentElement.lang==="fr"?"Gratuite":"مجاني"):money(n);}
 function computeDeliveryOptions(w){
   const opts={};
   if(!w) return opts;
   const rate=shippingRatesData[w];
   // منتجات بها طريقة توصيل محفوظة (deliveryMethod): تُعرض فقط طريقة التوصيل المختارة لهذا المنتج (باب الدار أو المكتب).
   // منتجات قديمة بدون هذا الحقل: تبقى بالسلوك القديم (عرض الطريقتين إن توفرتا) حتى لا تتعطل.
-  let method=product?.deliveryMethod||null;
-  // طريقة "توصيل خاص": خيار مستقل بسعر المنتج الخاص. إن لم يكن للولاية سعر خاص (وضع "ولايات محددة")
-  // تعود الولاية إلى أسعارها العادية (باب الدار / المكتب) حتى لا يتعذّر الطلب.
-  if(method==="special"){
-    const spv=productSpecialPrice(w);
-    if(spv!=null){opts.special={price:spv,codes:[]};return opts;}
-    method=null;
-  }
+  const method=product?.deliveryMethod||null;
   let homePrice=null,homeCompanyStr="";
   if(rate){homePrice=(rate.home===""||rate.home==null)?null:Number(rate.home);homeCompanyStr=rate.homeCompany||"";}
   else if(legacyShippingPrices[w]!=null){homePrice=legacyShippingPrices[w];}
   if((!method||method==="home") && homePrice!=null){
     const av=computeAvail(product?.shippingHome||"",homeCompanyStr);
-    if(av.available){const sp=specialShipPrice(w,"home");opts.home={price:sp!=null?sp:homePrice,codes:av.codes};}
+    if(av.available) opts.home={price:homePrice,codes:av.codes};
   }
   let officePrice=null,officeCompanyStr="";
   if(rate){officePrice=(rate.office===""||rate.office==null)?null:Number(rate.office);officeCompanyStr=rate.officeCompany||"";}
   if(officePrice==null && legacyOfficeShippingPrices[w]!=null && legacyOfficeShippingPrices[w]!==""){officePrice=legacyOfficeShippingPrices[w];officeCompanyStr=officeCompanyStr||"dhd";}
   if((!method||method==="office") && officePrice!=null){
     const av=computeAvail(product?.shippingOffice||"",officeCompanyStr);
-    if(av.available){const sp=specialShipPrice(w,"office");opts.office={price:sp!=null?sp:officePrice,codes:av.codes};}
+    if(av.available) opts.office={price:officePrice,codes:av.codes};
   }
   return opts;
 }
@@ -1072,7 +1040,7 @@ function renderDeliveryRange(){
     let priceLine;
     if(prices.length){
       const lo=Math.min(...prices), hi=Math.max(...prices);
-      const range=lo===hi?shipMoney(lo):shipMoney(lo)+" – "+shipMoney(hi);
+      const range=lo===hi?money(lo):money(lo)+" – "+money(hi);
       priceLine=fr?("🚚 Frais de livraison : "+range+" selon la wilaya, payés à la livraison."):("🚚 سعر التوصيل: "+range+" حسب الولاية، يُدفع عند الاستلام.");
     } else {
       priceLine=fr?"🚚 Frais de livraison selon la wilaya, payés à la livraison.":"🚚 سعر التوصيل حسب الولاية، يُدفع عند الاستلام.";
@@ -1089,11 +1057,9 @@ function renderDeliveryOptions(opts){
   if(!selectedDeliveryType||!opts[selectedDeliveryType]) selectedDeliveryType=keys.includes("home")?"home":keys[0];
   box.innerHTML=keys.map(k=>{
     const o=opts[k];
-    const label=k==="special"?pt("delivery_special_label"):k==="home"?pt("delivery_home_label"):pt("delivery_office_label");
+    const label=k==="home"?pt("delivery_home_label"):pt("delivery_office_label");
     const logos=o.codes.map(c=>carrierLogos[c]?`<img src="${carrierLogos[c]}" alt="${esc(carrierLabels[c]||c)}" title="${esc(carrierLabels[c]||c)}">`:"").join("");
-    const note=k==="special"?`<span class="delivery-opt-note">${pt("delivery_special_note")}</span>`:"";
-    const free=Number(o.price)===0;
-    return `<div class="delivery-opt ${k==="special"?"special ":""}${selectedDeliveryType===k?"active":""}" role="radio" tabindex="0" aria-checked="${selectedDeliveryType===k}" onclick="selectDeliveryType('${k}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectDeliveryType('${k}')}"><span class="delivery-opt-info"><span class="delivery-opt-title">${label}</span>${note}${logos?`<span class="carrier-logos">${logos}</span>`:""}</span><span class="delivery-opt-price${free?" is-free":""}">${shipMoney(o.price)}</span></div>`;
+    return `<div class="delivery-opt ${selectedDeliveryType===k?"active":""}" onclick="selectDeliveryType('${k}')"><span>${label} — ${money(o.price)}</span>${logos?`<span class="carrier-logos">${logos}</span>`:""}</div>`;
   }).join("");
 }
 window.selectDeliveryType=k=>{selectedDeliveryType=k;updateTotal();saveCheckoutDraft();};
@@ -1112,8 +1078,8 @@ function updateTotal(){
   if(!chosen){shippingEl.textContent=pt("ship_unavailable_now");if(ssEl)ssEl.textContent="—";document.getElementById("grandTotal").textContent=money(base);return;}
   const s=chosen.price;
   const carrierNames=chosen.codes.map(c=>carrierLabels[c]||c).join(" + ");
-  shippingEl.textContent=pt("ship_price_prefix")+shipMoney(s)+(carrierNames?" ("+carrierNames+")":"")+pt("and_total_prefix")+money(base+s);
-  if(ssEl) ssEl.textContent=shipMoney(s);
+  shippingEl.textContent=pt("ship_price_prefix")+money(s)+(carrierNames?" ("+carrierNames+")":"")+pt("and_total_prefix")+money(base+s);
+  if(ssEl) ssEl.textContent=money(s);
   document.getElementById("grandTotal").textContent=money(base+s);
 }
 document.getElementById("wilaya").addEventListener("change",()=>{selectedDeliveryType=null;updateTotal();});
@@ -1205,7 +1171,7 @@ if(!chosen){toast(pt("toast_delivery_unavailable"),4500);bazarFlagField("wilaya"
 const btn=document.querySelector(".confirm");window.__bazarSubmittingOrder=true;if(btn){btn.disabled=true;btn.style.opacity=".6";btn.style.pointerEvents="none"}
 try{
 const s=chosen.price;
-const deliveryTypeLabel=selectedDeliveryType==="office"?"المكتب":selectedDeliveryType==="special"?"توصيل خاص":"المنزل";
+const deliveryTypeLabel=selectedDeliveryType==="office"?"المكتب":"المنزل";
 const carrierNames=chosen.codes.map(c=>carrierLabels[c]||c).join(" + ");
 const total=Number(product.price||0)*quantity+s;
 const orderPayload={
@@ -1585,6 +1551,8 @@ function simCacheWrite(scope,items){try{sessionStorage.setItem("bazar_sim_"+scop
 async function loadSimilarProducts(fb,db,cur){
   const boxEl=document.getElementById("similarCard");
   if(!boxEl||!cur||!fb||!db) return;
+  // قسم «قد يعجبك أيضًا» مكتوب مسبقًا في HTML وقت التوليد (data-ssg): نتركه كما هو (بلا إعادة بناء ولا وميض) ونفعّل السحب فقط.
+  if(boxEl.dataset.ssg==="1"){initSimilarDrag(document.getElementById("simTrack"));return;}
   const key=String(cur.firestoreId||cur.name||"");
   if(!key||similarFor===key) return;
   similarFor=key;
