@@ -140,6 +140,7 @@
     checkout_total_label:  { ar: "💰 المجموع الكلي", fr: "💰 Total à payer" },
 
     delivery_home_label:   { ar: "🏠 توصيل إلى المنزل",  fr: "🏠 Livraison à domicile" },
+    delivery_special_label:{ ar: "🚚 التوصيل",            fr: "🚚 Livraison" },
     delivery_office_label: { ar: "🏤 استلام من المكتب",  fr: "🏤 Retrait au bureau" },
 
     toast_added_cart:          { ar: "تمت إضافة المنتج إلى السلة ✅",              fr: "Produit ajouté au panier ✅" },
@@ -245,7 +246,19 @@
     { code: "55", ar: "تقرت",           fr: "Touggourt" },
     { code: "56", ar: "جانت",           fr: "Djanet" },
     { code: "57", ar: "المغير",         fr: "El M'Ghair" },
-    { code: "58", ar: "المنيعة",        fr: "El Meniaa" }
+    { code: "58", ar: "المنيعة",        fr: "El Meniaa" },
+    // الولايات الـ11 المستحدثة (59–69): تظهر في نموذج الطلب فقط للمنتجات ذات «أسعار خاصة».
+    { code: "59", ar: "أفلو",           fr: "Aflou" },
+    { code: "60", ar: "بريكة",          fr: "Barika" },
+    { code: "61", ar: "القنطرة",        fr: "El Kantara" },
+    { code: "62", ar: "بئر العاتر",     fr: "Bir El Ater" },
+    { code: "63", ar: "العريشة",        fr: "El Aricha" },
+    { code: "64", ar: "قصر الشلالة",    fr: "Ksar Chellala" },
+    { code: "65", ar: "عين وسارة",      fr: "Aïn Oussara" },
+    { code: "66", ar: "مسعد",           fr: "Messaâd" },
+    { code: "67", ar: "قصر البخاري",    fr: "Ksar El Boukhari" },
+    { code: "68", ar: "بوسعادة",        fr: "Bou Saâda" },
+    { code: "69", ar: "الأبيض سيدي الشيخ", fr: "El Abiodh Sidi Cheikh" }
   ];
 
   var FR_PRODUCT_PATH = /^\/fr\/product\//;

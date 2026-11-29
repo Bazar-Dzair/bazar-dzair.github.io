@@ -431,7 +431,7 @@ function buildDefaultShippingRates(){
   const out={};
   wilayas.forEach((name,i)=>{
     const code=shippingRateCode(i);
-    out[code]={home:legacyShippingPrices[code]??"",homeCompany:"dhd,noest,48hr",office:legacyOfficeShippingPrices[code]??"",officeSpecial:"",officeCompany:"dhd",duration:""};
+    out[code]={home:legacyShippingPrices[code]??"",homeCompany:"dhd,noest,48hr",office:legacyOfficeShippingPrices[code]??"",special:"",officeCompany:"dhd",duration:""};
   });
   return out;
 }
@@ -452,12 +452,15 @@ window.bazarLoadShippingRates=async function(force=false){
     wilayas.forEach((name,i)=>{
       const code=shippingRateCode(i);
       shippingRatesData[code]={...defaults[code],...(rates[code]||{})};
+      // ترحيل: السعر الخاص كان محفوظًا سابقًا باسم officeSpecial؛ الآن هو حقل مستقل اسمه special.
+      if(shippingRatesData[code].special===undefined||shippingRatesData[code].special===null) shippingRatesData[code].special=(rates[code]&&rates[code].officeSpecial!==undefined)?rates[code].officeSpecial:"";
       if(!shippingRatesData[code].homeCompany) shippingRatesData[code].homeCompany=defaults[code].homeCompany;
       if(!shippingRatesData[code].officeCompany) shippingRatesData[code].officeCompany=defaults[code].officeCompany;
     });
     extraWilayas.forEach((name,j)=>{
       const code=shippingRateCode(wilayas.length+j);
-      shippingRatesData[code]={officeSpecial:"",...(rates[code]||{})};
+      const rr=rates[code]||{};
+      shippingRatesData[code]={...rr,special:(rr.special!==undefined&&rr.special!==null)?rr.special:(rr.officeSpecial!==undefined?rr.officeSpecial:"")};
     });
     shippingRatesLoaded=true;
     renderShippingRatesTable();
@@ -507,7 +510,7 @@ function renderShippingRatesTable(){
       </select></div>
     </div>`;
   }).join("");
-  // قسم الأسعار الخاصة (مكتب فقط): كل الولايات الـ69 — السعر الخاص فقط (اختياري)
+  // قسم الأسعار الخاصة (مستقل عن باب الدار والمكتب): كل الولايات الـ69 — سعر خاص لكل ولاية
   const boxSpecial=document.getElementById("shippingRatesBodySpecial");
   if(boxSpecial){
     boxSpecial.innerHTML=specialWilayas.map((name,i)=>{
@@ -516,7 +519,7 @@ function renderShippingRatesTable(){
       return `<div class="shipping-rate-row cols-special" data-name="${escapeAttr(name)}" data-code="${code}">
       <div class="src-cell src-num">${code}</div>
       <div class="src-cell src-name">${escapeAttr(name)}</div>
-      <div class="src-cell"><input type="number" min="0" step="50" data-field="officeSpecial" data-code="${code}" value="${escapeAttr(r.officeSpecial??"")}" placeholder="دج"></div>
+      <div class="src-cell"><input type="number" min="0" step="50" data-field="special" data-code="${code}" value="${escapeAttr(r.special??"")}" placeholder="دج"></div>
     </div>`;
     }).join("");
   }
@@ -596,13 +599,14 @@ window.saveShippingRates=async function(){
         officeCompany
       };
     });
-    // قسم الأسعار الخاصة (مكتب فقط): السعر الخاص لكل ولاية من الـ69 (فارغ = استعمال سعر المكتب العادي)
+    // قسم الأسعار الخاصة (مستقل تمامًا عن باب الدار والمكتب): السعر الخاص لكل ولاية من الـ69
+    // (فارغ = التوصيل غير متوفر لهذه الولاية في المنتجات ذات «أسعار خاصة»، 0 = مجاني)
     document.querySelectorAll('#shippingRatesBodySpecial .shipping-rate-row').forEach(row=>{
       const code=row.dataset.code;
-      const officeSpecial=row.querySelector('[data-field="officeSpecial"]').value;
+      const special=row.querySelector('[data-field="special"]').value;
       rates[code]={
         ...(rates[code]||{}),
-        officeSpecial:officeSpecial===""?"":Number(officeSpecial)
+        special:special===""?"":Number(special)
       };
     });
     const payload={rates,prices,updatedAt:window.bazarServerTimestamp()};
