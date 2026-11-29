@@ -947,6 +947,23 @@ def _catalog_docs(name, allowed=None):
         docs.append({'name':d.get('name',''),'fields':f})
     return docs
 _catalog={'v':1,'products':_catalog_docs('products',set(CATALOG_PRODUCT_FIELDS)),'categories':_catalog_docs('categories')}
+# أسعار التوصيل (home/office/special لكل ولاية): يستعملها Worker الطلبات كاحتياط عندما ترفض Firestore القراءة (429).
+# قراءة واحدة فقط كل تشغيل. إن تعذّر الجلب نُبقي القيمة الموجودة في catalog.json بدل حذفها.
+def _ship_for_catalog():
+    _doc=get_document('settings/shipping')
+    if isinstance(_doc,dict) and isinstance(_doc.get('rates'),dict):
+        _out={}
+        for _code,_r in _doc['rates'].items():
+            if isinstance(_r,dict):
+                _out[_code]={k:_r.get(k) for k in ('home','office','special','officeSpecial') if k in _r}
+        return _out
+    try:
+        _old=json.loads((Path(__file__).resolve().parents[1]/'catalog.json').read_text(encoding='utf-8'))
+        return _old.get('shipping')
+    except Exception:
+        return None
+_ship=_ship_for_catalog()
+if _ship: _catalog['shipping']=_ship
 if _catalog['products']:
     (Path(__file__).resolve().parents[1]/'catalog.json').write_text(json.dumps(_catalog,ensure_ascii=False,sort_keys=True,separators=(',',':')),encoding='utf-8')
 # تقييمات الزبائن الحقيقية المنشورة فقط (approved==true)، لإضافة aggregateRating صحيح
