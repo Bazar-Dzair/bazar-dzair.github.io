@@ -697,16 +697,3 @@ html[lang="fr"] .gallery-count{direction:ltr}
 .checkout-links{margin-top:10px}
 
 .trust-return-note{margin:-8px 0 16px;font-size:12px;line-height:1.7;color:#475569;text-align:center}.trust-return-note a{color:#cc4400;font-weight:700;text-decoration:underline}
-
-/* ===== خيارات التوصيل (باب الدار / المكتب / توصيل خاص) ===== */
-#deliveryTypeOptions{display:grid!important;grid-template-columns:1fr;gap:10px}
-.delivery-opt{outline:none}
-.delivery-opt:focus-visible{box-shadow:0 0 0 3px rgba(255,106,0,.25)}
-.delivery-opt-info{display:flex;flex-direction:column;gap:3px;min-width:0}
-.delivery-opt-title{font-size:13.5px;font-weight:800;color:var(--text)}
-.delivery-opt-note{font-size:11px;font-weight:600;color:#9a5b00}
-.delivery-opt-price{flex:none;font-size:14px;font-weight:800;color:var(--text);white-space:nowrap}
-.delivery-opt-price.is-free{color:#0a8a43;background:#e8f8ef;border-radius:999px;padding:3px 11px;font-size:12.5px}
-.delivery-opt .carrier-logos{margin-top:2px}
-.delivery-opt.special{border-color:#f3c98b;background:linear-gradient(135deg,#fffaf0,#fff3dd)}
-.delivery-opt.special.active{border-color:var(--orange);background:linear-gradient(135deg,#fff6e6,#ffeacb);box-shadow:0 4px 14px rgba(255,106,0,.18)}

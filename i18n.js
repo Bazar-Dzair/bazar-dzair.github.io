@@ -72,7 +72,6 @@
     footer_track:         { ar: "📦 تتبع طلبي",     fr: "📦 Suivre ma commande" },
     footer_delivery_policy:{ ar: "🚚 سياسة التوصيل", fr: "🚚 Politique de livraison" },
     footer_return_policy: { ar: "↩️ سياسة الإرجاع والاسترجاع", fr: "↩️ Politique de retour" },
-    footer_policies:      { ar: "📋 جميع السياسات والمساعدة", fr: "📋 Toutes les politiques et l'aide" },
     footer_facebook:      { ar: "📘 صفحتنا على فيسبوك", fr: "📘 Notre page Facebook" },
     footer_whatsapp:      { ar: "💬 واتساب متوفر للطلبات", fr: "💬 WhatsApp disponible pour les commandes" },
     footer_copyright:     { ar: "© 2026 Bazar Dzair ❤️ — جميع الحقوق محفوظة", fr: "© 2026 Bazar Dzair ❤️ — Tous droits réservés" },
@@ -142,8 +141,6 @@
 
     delivery_home_label:   { ar: "🏠 توصيل إلى المنزل",  fr: "🏠 Livraison à domicile" },
     delivery_office_label: { ar: "🏤 استلام من المكتب",  fr: "🏤 Retrait au bureau" },
-    delivery_special_label: { ar: "🚚 توصيل خاص", fr: "🚚 Livraison spéciale" },
-    delivery_special_note:  { ar: "طريقة توصيل خاصة بهذا المنتج", fr: "Mode de livraison spécial pour ce produit" },
 
     toast_added_cart:          { ar: "تمت إضافة المنتج إلى السلة ✅",              fr: "Produit ajouté au panier ✅" },
     toast_cart_empty:          { ar: "السلة فارغة ❌",                             fr: "Le panier est vide ❌" },
@@ -319,154 +316,10 @@
     var description = p.description || t("default_product_desc");
     if (lang === "fr") {
       if (p.name_fr && String(p.name_fr).trim()) name = p.name_fr;
-      else if (p.name) {
-        // لا يوجد name_fr: نستعمل ترجمة تلقائية مخزّنة، أو نطلبها في الخلفية ونُبقي العربية مؤقتًا
-        var auto = autoName(p.name);
-        if (auto) name = auto;
-      }
       if (p.description_fr && String(p.description_fr).trim()) description = p.description_fr;
     }
     return { name: name, description: description };
   }
-
-  // ===== ترجمة تلقائية احتياطية لعناوين المنتجات (عند غياب name_fr) =====
-  // الأولوية دائمًا لـ name_fr اليدوي من الأدمن. النتيجة تُخزَّن في localStorage مرتبطة بالنص العربي،
-  // وعند وصول الترجمة نستبدل النص في الصفحة مباشرة دون إعادة بناء الواجهة.
-  var NAME_CACHE_PREFIX = "bazarNameFr:";
-  var nameQueue = [], nameQueued = {}, nameBusy = false, nameQuotaHit = false, nameFlushTimer = null;
-  var nameDone = {};   // ar -> fr (هذه الجلسة)
-  var nameMapReady = false;
-  var NAME_MAP_KEY = "bazarNameFrMap";
-  // خريطة {الاسم العربي: الاسم الفرنسي} من ملف ثابت names-fr.json يولّده generate_static_products.py
-  // (بلا أي قراءة من Firestore عند الزائر، حفاظًا على الحصة اليومية).
-  (function loadNameMap() {
-    if (getLang() !== "fr") return;
-    try {
-      var cached = JSON.parse(localStorage.getItem(NAME_MAP_KEY) || "null");
-      if (cached && typeof cached === "object") {
-        for (var k in cached) if (cached.hasOwnProperty(k) && cached[k]) nameDone[k] = cached[k];
-      }
-    } catch (_e) {}
-    fetch("/names-fr.json").then(function (r) { if (!r.ok) throw new Error("names " + r.status); return r.json(); })
-      .then(function (fresh) {
-        if (!fresh || typeof fresh !== "object") return;
-        for (var k in fresh) if (fresh.hasOwnProperty(k) && fresh[k]) nameDone[k] = fresh[k];
-        try { localStorage.setItem(NAME_MAP_KEY, JSON.stringify(fresh)); } catch (_e) {}
-        scheduleNameFlush();
-      }).catch(function () {}).then(function () {
-        nameMapReady = true;
-        pumpNames();
-      });
-  })();
-
-  function hasArabic(str) { return /[\u0600-\u06FF]/.test(str); }
-
-  function autoName(ar) {
-    ar = String(ar || "").trim();
-    if (!ar || !hasArabic(ar)) return "";
-    if (nameDone[ar]) return nameDone[ar];
-    try {
-      var c = localStorage.getItem(NAME_CACHE_PREFIX + ar);
-      if (c) { nameDone[ar] = c; return c; }
-    } catch (_e) {}
-    if (!nameQueued[ar] && !nameQuotaHit) {
-      nameQueued[ar] = true;
-      nameQueue.push(ar);
-      pumpNames();
-    }
-    return "";
-  }
-
-  function pumpNames() {
-    if (!nameMapReady || nameBusy || !nameQueue.length || nameQuotaHit) return;
-    var ar = nameQueue.shift();
-    if (nameDone[ar]) { setTimeout(pumpNames, 0); return; }
-    nameBusy = true;
-    var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(ar.slice(0, 450)) + "&langpair=ar|fr";
-    fetch(url).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      var out = d && d.responseData && d.responseData.translatedText;
-      var status = d && Number(d.responseStatus);
-      // رسالة الحد اليومي تأتي بحالة 429 أو نص يحتوي MYMEMORY WARNING
-      if (!out || (status && status !== 200) || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(out)) {
-        if (status === 429 || /MYMEMORY WARNING/i.test(String(out || ""))) nameQuotaHit = true;
-        return;
-      }
-      out = String(out).replace(/\s+/g, " ").trim();
-      if (!out || hasArabic(out)) return;
-      nameDone[ar] = out;
-      try { localStorage.setItem(NAME_CACHE_PREFIX + ar, out); } catch (_e) {}
-      scheduleNameFlush();
-    }).catch(function () {}).then(function () {
-      nameBusy = false;
-      setTimeout(pumpNames, 300);
-    });
-  }
-
-  function scheduleNameFlush() {
-    if (nameFlushTimer) return;
-    nameFlushTimer = setTimeout(function () { nameFlushTimer = null; flushNames(); }, 150);
-  }
-
-  function flushNames() {
-    if (getLang() !== "fr" || !document.body) return;
-    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, hits = [];
-    while ((n = w.nextNode())) {
-      var tx = n.nodeValue && n.nodeValue.trim();
-      if (tx && nameDone[tx]) hits.push([n, tx]);
-    }
-    hits.forEach(function (h) { h[0].nodeValue = h[0].nodeValue.replace(h[1], nameDone[h[1]]); });
-    var imgs = document.querySelectorAll("img[alt]");
-    for (var i = 0; i < imgs.length; i++) {
-      var a = (imgs[i].getAttribute("alt") || "").trim();
-      if (a && nameDone[a]) imgs[i].setAttribute("alt", nameDone[a]);
-    }
-  }
-
-  // ===== ضمان تذييل فرنسي كامل (روابط مهمة + خدمة الزبائن) =====
-  // قد تعيد دالة الصفحة رسم القوائم بالنصوص العربية القادمة من Firestore بعد تحويل اللغة؛
-  // نراقب التذييل ونعيد القوائم الفرنسية متى ظهرت عربية.
-  function frenchFooter() {
-    if (getLang() !== "fr") return;
-    var imp = document.getElementById("importantFooterList");
-    var cus = document.getElementById("customerFooterList");
-    if (!imp || !cus) return;
-    function build(type, rows) {
-      return rows.map(function (r, i) {
-        return '<li><button type="button" class="footer-toggle" data-footer-type="' + type +
-          '" data-footer-index="' + i + '">' + esc(t(r[0])) + '</button><div class="footer-link-text">' +
-          esc(t(r[1])) + "</div></li>";
-      }).join("");
-    }
-    function esc(x) {
-      return String(x == null ? "" : x).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-    }
-    var b1 = imp.querySelector(".footer-toggle"), b2 = cus.querySelector(".footer-toggle");
-    if (!b1 || b1.textContent !== t("footer_about")) {
-      imp.innerHTML = build("important", [["footer_about", "about_text"], ["footer_privacy", "privacy_text"], ["footer_terms", "terms_text"]]);
-    }
-    if (!b2 || b2.textContent !== t("footer_faq") || cus.children.length !== 4) {
-      cus.innerHTML = build("customer", [["footer_faq", "faq_text"], ["footer_track", "track_text"], ["footer_delivery_policy", "delivery_policy_text"], ["footer_return_policy", "return_policy_text"]]);
-    }
-  }
-
-  function initFrenchGuards() {
-    if (getLang() !== "fr") return;
-    frenchFooter();
-    var f = document.getElementById("footer");
-    if (f && window.MutationObserver) {
-      new MutationObserver(function () { frenchFooter(); }).observe(f, { childList: true, subtree: true });
-    }
-    if (document.body && window.MutationObserver) {
-      var pend = null;
-      new MutationObserver(function () {
-        if (pend) return;
-        pend = setTimeout(function () { pend = null; flushNames(); }, 200);
-      }).observe(document.body, { childList: true, subtree: true });
-    }
-    flushNames();
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initFrenchGuards);
-  else initFrenchGuards();
 
   function wilayaNameFor(code, lang) {
     lang = lang === "fr" ? "fr" : "ar";

@@ -86,12 +86,3 @@
 }
 @media(min-width:761px) and (max-width:1050px){#view-product .pf-settings-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(prefers-reduced-motion:reduce){#view-product *{transition:none!important;}}
-
-/* ===== طريقة التوصيل: 3 خيارات (باب الدار / المكتب / سعر توصيل خاص) ===== */
-#view-product .delivery-method-toggle{grid-template-columns:repeat(3,minmax(0,1fr));}
-#view-product .delivery-method-opt-special:has(input:checked){border-color:#e8860f;background:linear-gradient(135deg,#fff8e8,#fff1da);color:#8a4b00;}
-#view-product #deliveryMethodSpecialFields{margin-top:8px!important;padding:14px;border:1px dashed #f0c79a;border-radius:12px;background:#fffaf2;}
-@media(max-width:560px){
-  #view-product .delivery-method-toggle{grid-template-columns:repeat(2,minmax(0,1fr));}
-  #view-product .delivery-method-opt-special{grid-column:1/-1;}
-}
