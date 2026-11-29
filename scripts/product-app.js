@@ -988,6 +988,8 @@ window.backToProduct=()=>{
   syncStepWithUrl();
 };
 let selectedDeliveryType=null;
+// سعر التوصيل 0 يُعرض «مجاني» بدل «0 دج».
+function shipMoney(p){return Number(p)===0?(document.documentElement.lang==="fr"?"Gratuite":"مجاني"):money(p);}
 function computeAvail(prod,wil){
   const P=carrierCodes(prod),W=carrierCodes(wil);
   if(!P.length) return {available:true,codes:W};
@@ -998,6 +1000,12 @@ function computeAvail(prod,wil){
 function computeDeliveryOptions(w){
   const opts={};
   if(!w) return opts;
+  // «أسعار خاصة» على مستوى المنتج: نوع توصيل واحد (مجاني / باب دار / مكتب) وبسعر واحد لكل الولايات — يتجاوز أسعار الولايات.
+  const sd=product?.specialDelivery;
+  if(sd&&(sd.type==="free"||sd.type==="home"||sd.type==="office")){
+    const sp=sd.type==="free"?0:Number(sd.price);
+    if(Number.isFinite(sp)&&sp>=0){const o={};o[sd.type==="office"?"office":"home"]={price:sp,codes:[]};return o;}
+  }
   const rate=shippingRatesData[w];
   // منتجات بها طريقة توصيل محفوظة (deliveryMethod): تُعرض فقط طريقة التوصيل المختارة لهذا المنتج (باب الدار أو المكتب).
   // منتجات قديمة بدون هذا الحقل: تبقى بالسلوك القديم (عرض الطريقتين إن توفرتا) حتى لا تتعطل.
@@ -1012,8 +1020,6 @@ function computeDeliveryOptions(w){
   let officePrice=null,officeCompanyStr="";
   if(rate){officePrice=(rate.office===""||rate.office==null)?null:Number(rate.office);officeCompanyStr=rate.officeCompany||"";}
   if(officePrice==null && legacyOfficeShippingPrices[w]!=null && legacyOfficeShippingPrices[w]!==""){officePrice=legacyOfficeShippingPrices[w];officeCompanyStr=officeCompanyStr||"dhd";}
-  // سعر المكتب الخاص: يُطبَّق فقط على المنتجات المفعّل لها الخيار من لوحة التحكم وعند وجود سعر خاص للولاية؛ وإلا يبقى سعر المكتب العادي.
-  if(product?.specialOfficePrice===true && rate && rate.officeSpecial!=="" && rate.officeSpecial!=null){const sp=Number(rate.officeSpecial);if(Number.isFinite(sp)&&sp>=0)officePrice=sp;}
   if((!method||method==="office") && officePrice!=null){
     const av=computeAvail(product?.shippingOffice||"",officeCompanyStr);
     if(av.available) opts.office={price:officePrice,codes:av.codes};
@@ -1057,7 +1063,7 @@ function renderDeliveryOptions(opts){
     const o=opts[k];
     const label=k==="home"?pt("delivery_home_label"):pt("delivery_office_label");
     const logos=o.codes.map(c=>carrierLogos[c]?`<img src="${carrierLogos[c]}" alt="${esc(carrierLabels[c]||c)}" title="${esc(carrierLabels[c]||c)}">`:"").join("");
-    return `<div class="delivery-opt ${selectedDeliveryType===k?"active":""}" onclick="selectDeliveryType('${k}')"><span>${label} — ${money(o.price)}</span>${logos?`<span class="carrier-logos">${logos}</span>`:""}</div>`;
+    return `<div class="delivery-opt ${selectedDeliveryType===k?"active":""}" onclick="selectDeliveryType('${k}')"><span>${label} — ${shipMoney(o.price)}</span>${logos?`<span class="carrier-logos">${logos}</span>`:""}</div>`;
   }).join("");
 }
 window.selectDeliveryType=k=>{selectedDeliveryType=k;updateTotal();saveCheckoutDraft();};
@@ -1076,8 +1082,8 @@ function updateTotal(){
   if(!chosen){shippingEl.textContent=pt("ship_unavailable_now");if(ssEl)ssEl.textContent="—";document.getElementById("grandTotal").textContent=money(base);return;}
   const s=chosen.price;
   const carrierNames=chosen.codes.map(c=>carrierLabels[c]||c).join(" + ");
-  shippingEl.textContent=pt("ship_price_prefix")+money(s)+(carrierNames?" ("+carrierNames+")":"")+pt("and_total_prefix")+money(base+s);
-  if(ssEl) ssEl.textContent=money(s);
+  shippingEl.textContent=pt("ship_price_prefix")+shipMoney(s)+(carrierNames?" ("+carrierNames+")":"")+pt("and_total_prefix")+money(base+s);
+  if(ssEl) ssEl.textContent=shipMoney(s);
   document.getElementById("grandTotal").textContent=money(base+s);
 }
 document.getElementById("wilaya").addEventListener("change",()=>{selectedDeliveryType=null;updateTotal();});
