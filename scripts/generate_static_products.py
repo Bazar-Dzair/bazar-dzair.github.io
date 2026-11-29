@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, re, html, unicodedata, urllib.error, urllib.parse, urllib.request
+import json, re, html, unicodedata, time, random, sys, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
@@ -20,6 +20,42 @@ SHIPPING_LD={'@type':'OfferShippingDetails',
     'shippingDestination':{'@type':'DefinedRegion','addressCountry':'DZ'},
     'deliveryTime':{'@type':'ShippingDeliveryTime',
         'transitTime':{'@type':'QuantitativeValue','minValue':2,'maxValue':4,'unitCode':'DAY'}}}
+
+
+# ---- جلب موثوق من Firestore (إعادة المحاولة عند 429 / أخطاء الخادم / انقطاع الشبكة) ----
+# سبب الإضافة: HTTP 429 "Too Many Requests" من Firestore REST كان يُسقط الـ workflow بالكامل لأن
+# عناوين IP لمشغّلات GitHub مشتركة بين آلاف المستودعات، فيُحجب الطلب أحيانًا لثوانٍ ثم يعود طبيعيًا.
+# الحل المهني: backoff أُسّي مع jitter، واحترام ترويسة Retry-After إن وُجدت، بدل الفشل من أول محاولة.
+RETRY_STATUS={408,429,500,502,503,504}
+MAX_ATTEMPTS=6
+BASE_DELAY=3      # ثوانٍ: 3، 6، 12، 24، 48 (+ jitter) ⇒ نحو دقيقتين كحد أقصى قبل الاستسلام
+MAX_DELAY=60
+
+
+def fetch_json(req, what='request'):
+    """urlopen + json.load مع إعادة المحاولة للأخطاء العابرة فقط (429/5xx/مهلة/شبكة).
+    أخطاء العميل الأخرى (404، 403، 400...) تُرفع فورًا دون إعادة لأن تكرارها لا يفيد
+    (get_document يعتمد على 404 كحالة سليمة). بعد استنفاد المحاولات يُرفع آخر خطأ."""
+    last=None
+    for attempt in range(1, MAX_ATTEMPTS+1):
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code not in RETRY_STATUS: raise
+            last=e
+            ra=e.headers.get('Retry-After') if e.headers else None
+            try: wait=float(ra) if ra else None
+            except (TypeError, ValueError): wait=None
+            reason=f'HTTP {e.code}'
+        except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
+            last=e; wait=None; reason=type(e).__name__
+        if attempt==MAX_ATTEMPTS: break
+        if wait is None: wait=min(MAX_DELAY, BASE_DELAY*(2**(attempt-1)))
+        wait=min(MAX_DELAY, wait)+random.uniform(0, 1.5)
+        print(f'Warning: {what} failed ({reason}), retry {attempt}/{MAX_ATTEMPTS-1} in {wait:.1f}s', file=sys.stderr, flush=True)
+        time.sleep(wait)
+    raise last
 
 
 def w3c_date(v):
@@ -59,7 +95,7 @@ def collection(name):
         q={'pageSize':'1000'}
         if token: q['pageToken']=token
         req=urllib.request.Request(BASE+'/'+name+'?'+urllib.parse.urlencode(q),headers={'Accept':'application/json'})
-        with urllib.request.urlopen(req,timeout=30) as r: data=json.load(r)
+        data=fetch_json(req,'GET '+name)
         for doc in data.get('documents',[]):
             fields=doc.get('fields',{})
             out.append({k:value(v) for k,v in fields.items()}|{'_id':doc['name'].rsplit('/',1)[-1]})
@@ -78,7 +114,7 @@ def get_document(path):
     لا نرفع استثناءً حتى لا يفشل توليد كامل الموقع بسبب وثيقة اختيارية."""
     try:
         req=urllib.request.Request(BASE+'/'+path,headers={'Accept':'application/json'})
-        with urllib.request.urlopen(req,timeout=30) as r: data=json.load(r)
+        data=fetch_json(req,'GET '+path)
         return {k:value(v) for k,v in data.get('fields',{}).items()}
     except urllib.error.HTTPError as e:
         if e.code==404: return {}
@@ -122,7 +158,7 @@ def collection_where_eq(name, field, val):
                 data=json.dumps(body).encode('utf-8'),
                 headers={'Content-Type':'application/json','Accept':'application/json'},
             )
-            with urllib.request.urlopen(req,timeout=30) as r: data=json.load(r)
+            data=fetch_json(req,'runQuery '+name)
             got=0
             for item in data:
                 doc=item.get('document')
