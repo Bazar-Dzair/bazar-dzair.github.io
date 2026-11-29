@@ -1076,7 +1076,10 @@ function renderDeliveryRange(){
     const keys=new Set([...Object.keys(shippingRatesData||{}),...Object.keys(legacyShippingPrices||{}),...Object.keys(legacyOfficeShippingPrices||{})]);
     keys.forEach(w=>{ const o=computeDeliveryOptions(w); Object.values(o).forEach(x=>{ if(x&&typeof x.price==="number") prices.push(x.price); }); });
     let priceLine;
-    if(prices.length){
+    if(product&&product.deliveryMethod==="special"){
+      // «أسعار خاصة»: رسالة مخصصة بدل «سعر التوصيل: X حسب الولاية، يُدفع عند الاستلام»
+      priceLine=fr?"🏢 Livraison au bureau uniquement — vous payez à la réception de votre commande, rien à payer maintenant.":"🏢 التوصيل إلى المكتب فقط — تدفع المبلغ عند استلام طلبك، ولا تدفع شيئًا الآن.";
+    } else if(prices.length){
       const lo=Math.min(...prices), hi=Math.max(...prices);
       const range=lo===hi?shipMoney(lo):shipMoney(lo)+" – "+shipMoney(hi);
       priceLine=fr?("🚚 Frais de livraison : "+range+" selon la wilaya, payés à la livraison."):("🚚 سعر التوصيل: "+range+" حسب الولاية، يُدفع عند الاستلام.");
