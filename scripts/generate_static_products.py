@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, re, html, unicodedata, urllib.error, urllib.parse, urllib.request
+import json, re, html, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
@@ -53,13 +53,29 @@ def ld_dumps(obj):
     return json.dumps(obj,ensure_ascii=False).replace('</','<\\/').replace('<!--','<\\u0021--')
 
 
+def fetch_json_with_retry(req, attempts=3):
+    """يجلب JSON من Firestore مع إعادة محاولة قصيرة عند 429/5xx.
+    إن بقي 429 (حصة Firestore نفدت أو ضغط) نخرج بالرمز 75، وهو الرمز الذي يفسّره الـ workflow
+    على أنه «حصة نفدت: تخطَّ دون فشل»، فتبقى الصفحات المنشورة كما هي بدل أن يفشل التشغيل."""
+    for i in range(attempts):
+        try:
+            with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code in (429,500,502,503,504) and i<attempts-1:
+                time.sleep(5*(3**i)); continue
+            if e.code==429:
+                print('::warning::Firestore returned 429 (quota/rate limit) - exiting with code 75.')
+                sys.exit(75)
+            raise
+
+
 def collection(name):
     out=[]; token=None
     while True:
         q={'pageSize':'1000'}
         if token: q['pageToken']=token
         req=urllib.request.Request(BASE+'/'+name+'?'+urllib.parse.urlencode(q),headers={'Accept':'application/json'})
-        with urllib.request.urlopen(req,timeout=30) as r: data=json.load(r)
+        data=fetch_json_with_retry(req)
         for doc in data.get('documents',[]):
             fields=doc.get('fields',{})
             out.append({k:value(v) for k,v in fields.items()}|{'_id':doc['name'].rsplit('/',1)[-1]})
@@ -882,6 +898,15 @@ rating_index=build_rating_index(collection_where_eq('reviews', 'approved', True)
 # صفحات /product/ و/fr/ والفئات تُحذف وتُنشر محذوفة. نوقف التشغيل بخطأ صريح قبل أي حذف.
 if not products:
     raise SystemExit('ERROR: no published products fetched from Firestore; aborting before deleting generated pages.')
+
+# خريطة {الاسم العربي: الاسم الفرنسي} ملف ثابت صغير يقرؤه i18n.js في الصفحة الرئيسية عند اللغة الفرنسية،
+# فلا يحتاج كل زائر إلى قراءة Firestore (وهي تستهلك الحصة اليومية).
+_names_fr={}
+for _p in products:
+    _ar=str(_p.get('name') or _p.get('product') or '').strip()
+    _fr=str(_p.get('name_fr') or '').strip()
+    if _ar and _fr: _names_fr[_ar]=_fr
+(root/'names-fr.json').write_text(json.dumps(_names_fr,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
 
 # Reset only generated SEO folders; never touch the live store files.
 # fr/product/ هو مجلد مولَّد بالكامل من هذا السكربت (مرحلة 2: نسخة فرنسية ثابتة من
