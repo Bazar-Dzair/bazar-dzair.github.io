@@ -938,7 +938,7 @@ except urllib.error.HTTPError as _e:
 # القائمة العامة نفسها التي كانت الصفحة تطلبها عبر REST (لا حقول داخلية أخرى).
 CATALOG_PRODUCT_FIELDS=['sku','SKU','reference','ref','code','name','product','name_fr','price','oldPrice','old_price',
     'compareAtPrice','compare_at_price','image','imageUrl','photo','images','description','desc','description_fr','category',
-    'shippingHome','shippingOffice','deliveryMethod','featured','published','stock','showReviews','createdAt']
+    'shippingHome','shippingOffice','deliveryMethod','featured','published','stock','showReviews','createdAt','updatedAt']
 def _catalog_docs(name, allowed=None):
     docs=[]
     for d in sorted(RAW_DOCS.get(name,[]), key=lambda x:x.get('name','')):
