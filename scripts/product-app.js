@@ -1021,6 +1021,19 @@ function syncSpecialWilayaOptions(){
     Array.from(sel.options).forEach(o=>{if(Number(o.value)>58) o.remove();});
   }
 }
+// السعر العادي (باب الدار / المكتب) لولاية معيّنة — احتياط فقط عند غياب السعر الخاص.
+function regularRateFor(w,type){
+  const rate=shippingRatesData[w];
+  let v=null;
+  if(type==="office"){
+    if(rate&&rate.office!==""&&rate.office!=null) v=Number(rate.office);
+    else if(legacyOfficeShippingPrices[w]!=null&&legacyOfficeShippingPrices[w]!=="") v=Number(legacyOfficeShippingPrices[w]);
+  }else{
+    if(rate&&rate.home!==""&&rate.home!=null) v=Number(rate.home);
+    else if(!rate&&legacyShippingPrices[w]!=null) v=Number(legacyShippingPrices[w]);
+  }
+  return Number.isFinite(v)&&v>=0?v:null;
+}
 function computeDeliveryOptions(w){
   const opts={};
   if(!w) return opts;
@@ -1031,7 +1044,11 @@ function computeDeliveryOptions(w){
     let sp=null;
     if(type==="free") sp=0;
     else if(sd.price!==undefined&&sd.price!==null&&sd.price!==""&&Number.isFinite(Number(sd.price))&&Number(sd.price)>=0) sp=Number(sd.price);
-    else sp=specialRateFor(shippingRatesData[w]);
+    else{
+      // سلسلة الأسعار: سعر ثابت من المنتج ← سعر الولاية من جدول «أسعار خاصة» ← السعر العادي لنفس النوع (حتى لا يبقى الزبون بلا سعر).
+      sp=specialRateFor(shippingRatesData[w]);
+      if(sp==null) sp=regularRateFor(w,type);
+    }
     if(sp!=null) opts[type]={price:sp,codes:[]};
     return opts;
   }
