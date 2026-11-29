@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json, re, html, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import json, re, html, unicodedata, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 from datetime import datetime, timezone, timedelta
 
@@ -53,53 +53,16 @@ def ld_dumps(obj):
     return json.dumps(obj,ensure_ascii=False).replace('</','<\\/').replace('<!--','<\\u0021--')
 
 
-class QuotaExceeded(Exception):
-    """حصة قراءة Firestore اليومية نفدت (RESOURCE_EXHAUSTED). إعادة المحاولة لا تفيد وتستهلك وقت التشغيل فقط."""
-
-
-def fetch_json(req, tries=5):
-    """طلب HTTP يعيد JSON مع إعادة محاولة ذكية.
-    429 (Too Many Requests / نفاد حصة Firestore) و5xx وأخطاء الشبكة المؤقتة: ننتظر (Retry-After إن وُجد، وإلا
-    10/30/60/120 ثانية) ثم نعيد المحاولة بدل الفشل من أول مرة. 404 وبقية أخطاء 4xx تُرفع فورًا (يتولاها المستدعي)."""
-    delays=[10,30,60,120]
-    for i in range(tries):
-        try:
-            with urllib.request.urlopen(req,timeout=30) as r: return json.load(r)
-        except urllib.error.HTTPError as e:
-            if e.code!=429 and e.code<500: raise
-            if e.code==429:
-                try: _b=e.read().decode('utf-8','replace')
-                except Exception: _b=''
-                if 'RESOURCE_EXHAUSTED' in _b or 'Quota exceeded' in _b:
-                    # نفاد الحصة اليومية: لا فائدة من الانتظار 4 دقائق وإعادة القراءة (كل محاولة تُحتسب أيضًا).
-                    raise QuotaExceeded(_b[:300])
-            if i==tries-1:
-                try: body=e.read().decode('utf-8','replace')[:300]
-                except Exception: body=''
-                print(f'Firestore returned HTTP {e.code} after {tries} attempts. {body}')
-                if e.code==429:
-                    print('⚠️ غالبًا نفدت حصة القراءة اليومية لـ Firestore (Spark = 50,000 قراءة/يوم). تتجدد يوميًا؛ راجع Firebase Console → Usage.')
-                raise
-            wait=delays[min(i,len(delays)-1)]
-            ra=e.headers.get('Retry-After') if e.headers else None
-            if ra and ra.isdigit(): wait=min(int(ra),180)
-            print(f'HTTP {e.code} from Firestore — retry {i+1}/{tries-1} in {wait}s')
-            time.sleep(wait)
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-            if i==tries-1: raise
-            print(f'Network error ({e}) — retry {i+1}/{tries-1}'); time.sleep(delays[min(i,len(delays)-1)])
-
-
 def collection(name):
     out=[]; token=None
     while True:
         q={'pageSize':'1000'}
         if token: q['pageToken']=token
         req=urllib.request.Request(BASE+'/'+name+'?'+urllib.parse.urlencode(q),headers={'Accept':'application/json'})
-        data=fetch_json(req)
+        with urllib.request.urlopen(req,timeout=30) as r: data=json.load(r)
         for doc in data.get('documents',[]):
             fields=doc.get('fields',{})
-            out.append({k:value(v) for k,v in fields.items()}|{'_id':urllib.parse.unquote(doc['name'].rsplit('/',1)[-1])})
+            out.append({k:value(v) for k,v in fields.items()}|{'_id':doc['name'].rsplit('/',1)[-1]})
         token=data.get('nextPageToken')
         if not token: return out
 
@@ -115,7 +78,7 @@ def get_document(path):
     لا نرفع استثناءً حتى لا يفشل توليد كامل الموقع بسبب وثيقة اختيارية."""
     try:
         req=urllib.request.Request(BASE+'/'+path,headers={'Accept':'application/json'})
-        data=fetch_json(req)
+        with urllib.request.urlopen(req,timeout=30) as r: data=json.load(r)
         return {k:value(v) for k,v in data.get('fields',{}).items()}
     except urllib.error.HTTPError as e:
         if e.code==404: return {}
@@ -159,13 +122,13 @@ def collection_where_eq(name, field, val):
                 data=json.dumps(body).encode('utf-8'),
                 headers={'Content-Type':'application/json','Accept':'application/json'},
             )
-            data=fetch_json(req)
+            with urllib.request.urlopen(req,timeout=30) as r: data=json.load(r)
             got=0
             for item in data:
                 doc=item.get('document')
                 if not doc: continue
                 fields=doc.get('fields',{})
-                out.append({k:value(v) for k,v in fields.items()}|{'_id':urllib.parse.unquote(doc['name'].rsplit('/',1)[-1])})
+                out.append({k:value(v) for k,v in fields.items()}|{'_id':doc['name'].rsplit('/',1)[-1]})
                 got+=1
             if got<page: return out
             offset+=page
@@ -907,14 +870,8 @@ def build_rating_index(reviews):
 
 
 root=Path(__file__).resolve().parents[1]
-try:
-    products=[p for p in collection('products') if is_published(p) and (p.get('name') or p.get('product'))]
-    categories=[c for c in collection('categories') if c.get('name')]
-except QuotaExceeded:
-    # لم يُكتب أي ملف بعد (القراءة تسبق كل كتابة): تبقى الصفحات المنشورة كما هي دون أي تلف.
-    # رمز الخروج 75 يلتقطه الـ workflow فيُنهي التشغيل بتحذير بدل فشل أحمر.
-    print('::warning title=Firestore quota exhausted::نفدت حصة القراءة اليومية (Spark = 50,000/يوم). لم يتغيّر أي ملف؛ تُعاد المحاولة في التشغيل المجدول التالي (تتجدد الحصة يوميًا ~09:00 بتوقيت الجزائر).')
-    sys.exit(75)
+products=[p for p in collection('products') if is_published(p) and (p.get('name') or p.get('product'))]
+categories=[c for c in collection('categories') if c.get('name')]
 # تقييمات الزبائن الحقيقية المنشورة فقط (approved==true)، لإضافة aggregateRating صحيح
 # داخل HTML الثابت من البداية بدل انتظار JS بعد التحميل (نفس مصدر الحقيقة الذي
 # يستعمله product.html، مجموعة reviews في Firestore — لا أرقام يدوية أبدًا).
