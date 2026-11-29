@@ -89,14 +89,18 @@ def ld_dumps(obj):
     return json.dumps(obj,ensure_ascii=False).replace('</','<\\/').replace('<!--','<\\u0021--')
 
 
+RAW_DOCS={}  # الوثائق الخام (صيغة Firestore REST) لكل مجموعة، تُستعمل لبناء catalog.json دون قراءة إضافية
+
+
 def collection(name):
-    out=[]; token=None
+    out=[]; token=None; RAW_DOCS[name]=[]
     while True:
         q={'pageSize':'1000'}
         if token: q['pageToken']=token
         req=urllib.request.Request(BASE+'/'+name+'?'+urllib.parse.urlencode(q),headers={'Accept':'application/json'})
         data=fetch_json(req,'GET '+name)
         for doc in data.get('documents',[]):
+            RAW_DOCS[name].append(doc)
             fields=doc.get('fields',{})
             out.append({k:value(v) for k,v in fields.items()}|{'_id':doc['name'].rsplit('/',1)[-1]})
         token=data.get('nextPageToken')
@@ -908,6 +912,24 @@ def build_rating_index(reviews):
 root=Path(__file__).resolve().parents[1]
 products=[p for p in collection('products') if is_published(p) and (p.get('name') or p.get('product'))]
 categories=[c for c in collection('categories') if c.get('name')]
+
+# ---- catalog.json: كتالوج ثابت تقرأه الصفحة الرئيسية بدل Firestore (صفر قراءات لكل زائر) ----
+# يُبنى من نفس الوثائق التي قرأناها للتو (لا قراءات إضافية). لا طوابع زمنية داخله عمدًا: المحتوى الحتمي
+# يعني أن الـ workflow لا يُنشئ commit جديدًا إلا عند تغيّر الكتالوج فعلًا. الحقول المنشورة محصورة في
+# القائمة العامة نفسها التي كانت الصفحة تطلبها عبر REST (لا حقول داخلية أخرى).
+CATALOG_PRODUCT_FIELDS=['sku','SKU','reference','ref','code','name','product','name_fr','price','oldPrice','old_price',
+    'compareAtPrice','compare_at_price','image','imageUrl','photo','images','description','desc','description_fr','category',
+    'shippingHome','shippingOffice','deliveryMethod','featured','published','stock','showReviews','createdAt']
+def _catalog_docs(name, allowed=None):
+    docs=[]
+    for d in sorted(RAW_DOCS.get(name,[]), key=lambda x:x.get('name','')):
+        f=d.get('fields',{})
+        if allowed is not None: f={k:v for k,v in f.items() if k in allowed}
+        docs.append({'name':d.get('name',''),'fields':f})
+    return docs
+_catalog={'v':1,'products':_catalog_docs('products',set(CATALOG_PRODUCT_FIELDS)),'categories':_catalog_docs('categories')}
+if _catalog['products']:
+    (Path(__file__).resolve().parents[1]/'catalog.json').write_text(json.dumps(_catalog,ensure_ascii=False,sort_keys=True,separators=(',',':')),encoding='utf-8')
 # تقييمات الزبائن الحقيقية المنشورة فقط (approved==true)، لإضافة aggregateRating صحيح
 # داخل HTML الثابت من البداية بدل انتظار JS بعد التحميل (نفس مصدر الحقيقة الذي
 # يستعمله product.html، مجموعة reviews في Firestore — لا أرقام يدوية أبدًا).
