@@ -1915,7 +1915,7 @@ window.bazarRefreshSeoAfterDelete=function(){
   window.__bazarSeoDeleteTimer=setTimeout(async function(){
     let r;
     try{r=await window.bazarTriggerSeo();}catch(e){r={ok:false,message:"خطأ غير متوقع"};}
-    if(!r||!r.ok)show("تم الحفظ ✅ المنتجات الجديدة والمعدّلة تظهر في الموقع فورًا. تعذر فقط تحديث صفحات SEO الثابتة ("+((r&&r.message)||"سبب غير معروف")+")، وستُحدَّث تلقائيًا خلال 6 ساعات كحد أقصى.","err");
+    if(!r||!r.ok)console.warn("SEO static refresh failed (products are live via Firestore):",r&&r.message);
   },4000);
 };
 window.blockIpManual=async function(){
