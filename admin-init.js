@@ -527,6 +527,25 @@ function renderShippingRatesTable(){
   applyShippingCollapse("office");
   applyShippingCollapse("special");
 }
+// تعبئة الأسعار الخاصة تلقائيًا: نسخ قيمة (لا ربط) من باب الدار أو المكتب أو سعر موحّد — للخانات الفارغة فقط.
+window.fillSpecialRates=function(source){
+  const fixed=(document.getElementById("specialBulkPrice")?.value||"").trim();
+  if(source==="fixed"&&(fixed===""||!(Number(fixed)>=0))){alert("اكتب السعر الموحد أولاً.");return;}
+  let n=0;
+  document.querySelectorAll('#shippingRatesBodySpecial .shipping-rate-row').forEach(row=>{
+    const inp=row.querySelector('[data-field="special"]');
+    if(!inp||inp.value!=="")return;
+    const code=row.dataset.code;
+    let v="";
+    if(source==="fixed") v=fixed;
+    else{
+      const src=document.querySelector(`#${source==="home"?"shippingRatesBodyHome":"shippingRatesBodyOffice"} [data-field="${source}"][data-code="${code}"]`)||document.querySelector(`#${source==="home"?"shippingRatesBodyHome":"shippingRatesBodyOffice"} .shipping-rate-row[data-code="${code}"] [data-field="${source}"]`);
+      v=src?String(src.value||"").trim():"";
+    }
+    if(v!==""){inp.value=v;n++;}
+  });
+  alert(n?`تمت تعبئة ${n} ولاية. اضغط «حفظ» لتثبيت الأسعار.`:"لا توجد خانات فارغة قابلة للتعبئة.");
+};
 window.filterShippingRatesTable=function(){
   const q=(document.getElementById("shippingRatesSearch")?.value||"").trim().toLowerCase();
   document.querySelectorAll(".shipping-rate-row").forEach(el=>{

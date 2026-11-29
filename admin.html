@@ -404,6 +404,14 @@
 <div class="shipping-rates-section hidden" id="shippingSectionSpecial">
 <h2 class="shipping-rates-section-title">🏷️ أسعار التوصيل الخاصة <small style="font-weight:600;color:#8b94a1;font-size:11px">(69 ولاية)</small></h2>
 <p style="margin:0 0 10px;font-size:12px;line-height:1.7;color:#667085;font-weight:600">أسعار خاصة مستقلة بذاتها (لا ترتبط بأسعار باب الدار ولا المكتب): سعر واحد لكل ولاية من الـ69 ولاية، وتُطبَّق على المنتجات التي تختار لها «🏷️ أسعار خاصة» في نموذج المنتج. اترك الخانة فارغة = التوصيل غير متوفر في تلك الولاية لهذه المنتجات، و0 = توصيل مجاني.</p>
+<div class="shipping-rates-bulk" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+<span>تعبئة تلقائية (بدون كتابة يدوية):</span>
+<button class="outline-action bd-btn bd-btn-outline" onclick="fillSpecialRates('home')" type="button">نسخ أسعار باب الدار</button>
+<button class="outline-action bd-btn bd-btn-outline" onclick="fillSpecialRates('office')" type="button">نسخ أسعار المكتب</button>
+<input id="specialBulkPrice" min="0" placeholder="سعر موحد (دج)" step="50" style="width:130px" type="number"/>
+<button class="outline-action bd-btn bd-btn-outline" onclick="fillSpecialRates('fixed')" type="button">تطبيق على الفارغة</button>
+</div>
+<small style="display:block;margin:0 0 10px;color:#667085;font-weight:600">النسخ يملأ الخانات الفارغة فقط (الولايات 1–58)، ثم تبقى الأسعار الخاصة مستقلة ويمكنك تعديل أي ولاية. الولايات 59–69 ليس لها سعر سابق، استعمل «سعر موحد» لها. لا تنسَ زر «حفظ».</small>
 <div class="shipping-rates-panel">
 <div class="shipping-rates-head cols-special"><div>رقم</div><div>الولاية</div><div>السعر الخاص (دج)</div></div>
 <div id="shippingRatesBodySpecial"><div class="empty-card">⏳ جاري تحميل الأسعار...</div></div>
@@ -422,8 +430,8 @@
 <div class="modal hidden" id="settingsModal"><div class="modal-card"><button class="modal-close" onclick="closeSetting()">×</button><div class="modal-icon" id="settingModalIcon">⚙</div><h2 id="settingModalTitle">الإعداد</h2><p class="modal-desc" id="settingModalDesc"></p><div id="settingModalBody"></div><div class="modal-actions"><button class="green" onclick="saveSetting()">💾 حفظ الإعدادات</button><button class="gray" onclick="closeSetting()">إلغاء</button></div></div></div>
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
-<script src="admin-init.js?v=3287d34c"></script>
-<script src="admin-app.js?v=b6ff57ab" type="module"></script>
+<script src="admin-init.js?v=26cd350f"></script>
+<script src="admin-app.js?v=568647af" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
