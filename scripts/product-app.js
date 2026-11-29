@@ -1015,7 +1015,7 @@ function computeDeliveryOptions(w){
   // «أسعار خاصة»: نوع توصيل واحد وسعر واحد لكل الولايات — يتجاوز أسعار الولايات (نفس منطق الـ Worker).
   const special=activeSpecialDelivery();
   if(special){
-    opts[special.type==="office"?"office":"home"]={price:special.price,codes:[]};
+    opts[special.type==="office"?"office":"home"]={price:special.price,codes:[],special:true};
     return opts;
   }
   const rate=shippingRatesData[w];
@@ -1083,7 +1083,7 @@ function renderDeliveryOptions(opts){
     const o=opts[k];
     const label=k==="home"?pt("delivery_home_label"):pt("delivery_office_label");
     const logos=o.codes.map(c=>carrierLogos[c]?`<img src="${carrierLogos[c]}" alt="${esc(carrierLabels[c]||c)}" title="${esc(carrierLabels[c]||c)}">`:"").join("");
-    return `<div class="delivery-opt ${selectedDeliveryType===k?"active":""}" onclick="selectDeliveryType('${k}')"><span>${label} — ${shipMoney(o.price)}</span>${logos?`<span class="carrier-logos">${logos}</span>`:""}</div>`;
+    return `<div class="delivery-opt ${selectedDeliveryType===k?"active":""}" onclick="selectDeliveryType('${k}')"><span>${label} — ${shipMoney(o.price)}${o.special?`<small style="display:block;margin-top:2px;font-size:11px;font-weight:700;color:#c25e00">${document.documentElement.lang==="fr"?"🏷️ Tarif de livraison spécial pour ce produit":"🏷️ سعر توصيل خاص بهذا المنتج"}</small>`:""}</span>${logos?`<span class="carrier-logos">${logos}</span>`:""}</div>`;
   }).join("");
 }
 window.selectDeliveryType=k=>{selectedDeliveryType=k;updateTotal();saveCheckoutDraft();};
