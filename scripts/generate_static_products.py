@@ -32,6 +32,16 @@ BASE_DELAY=3      # ثوانٍ: 3، 6، 12، 24، 48 (+ jitter) ⇒ نحو دق�
 MAX_DELAY=60
 
 
+def _http_reason(e):
+    """سبب Firestore الحقيقي من جسم استجابة الخطأ (مثل RESOURCE_EXHAUSTED + نص الحصة) لتشخيص 429 بدقة."""
+    try:
+        j=json.loads(e.read().decode('utf-8','replace'))
+        err=(j[0] if isinstance(j,list) and j else j).get('error',{})
+        return (str(err.get('status',''))+': '+str(err.get('message',''))).strip(': ')[:240]
+    except Exception:
+        return ''
+
+
 def fetch_json(req, what='request'):
     """urlopen + json.load مع إعادة المحاولة للأخطاء العابرة فقط (429/5xx/مهلة/شبكة).
     أخطاء العميل الأخرى (404، 403، 400...) تُرفع فورًا دون إعادة لأن تكرارها لا يفيد
@@ -48,6 +58,8 @@ def fetch_json(req, what='request'):
             try: wait=float(ra) if ra else None
             except (TypeError, ValueError): wait=None
             reason=f'HTTP {e.code}'
+            detail=_http_reason(e)
+            if detail: reason+=' - '+detail
         except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
             last=e; wait=None; reason=type(e).__name__
         if attempt==MAX_ATTEMPTS: break
@@ -910,8 +922,15 @@ def build_rating_index(reviews):
 
 
 root=Path(__file__).resolve().parents[1]
-products=[p for p in collection('products') if is_published(p) and (p.get('name') or p.get('product'))]
-categories=[c for c in collection('categories') if c.get('name')]
+QUOTA_EXIT_CODE=75  # EX_TEMPFAIL: حصة/حدّ Firestore مستنفد مؤقتًا. الـ workflow يعامله كتحذير لا كفشل (انظر generate-seo-pages.yml)
+try:
+    products=[p for p in collection('products') if is_published(p) and (p.get('name') or p.get('product'))]
+    categories=[c for c in collection('categories') if c.get('name')]
+except urllib.error.HTTPError as _e:
+    if _e.code==429:
+        print('::warning title=Firestore quota::Firestore returned 429 after all retries; keeping the last published pages unchanged. Check Firebase Console > Usage (daily read quota) or upgrade to Blaze.')
+        raise SystemExit(QUOTA_EXIT_CODE)
+    raise
 
 # ---- catalog.json: كتالوج ثابت تقرأه الصفحة الرئيسية بدل Firestore (صفر قراءات لكل زائر) ----
 # يُبنى من نفس الوثائق التي قرأناها للتو (لا قراءات إضافية). لا طوابع زمنية داخله عمدًا: المحتوى الحتمي
