@@ -236,32 +236,18 @@ window.updateDeliveryMethodUI=function(){
   if(deliveryMethodOfficeFields) deliveryMethodOfficeFields.style.display=isOffice?"block":"none";
   if(deliveryMethodSpecialFields) deliveryMethodSpecialFields.style.display=isSpecial?"block":"none";
 };
-// «أسعار خاصة»: نوع التوصيل (مكتب / باب دار / مجاني) لكل الولايات الـ69.
-// السعر دائمًا من جدول «أسعار التوصيل ← أسعار خاصة» حسب ولاية الزبون.
-// يُحفظ: deliveryMethod="special" + specialDelivery={type,price|null}.
+// «أسعار خاصة»: خيار مستقل — سعر التوصيل من جدول «أسعار التوصيل ← أسعار خاصة» (69 ولاية). يُحفظ deliveryMethod="special" فقط.
 function isSpecialDeliverySelected(){return !!(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked);}
-function specialDeliveryType(){const el=document.querySelector('input[name="specialDeliveryType"]:checked');return el?el.value:"";}
-function currentSpecialDelivery(){
-  if(!isSpecialDeliverySelected()) return null;
-  const type=specialDeliveryType();
-  if(type==="free") return {type:"free",price:0};
-  if(type==="home"||type==="office"){
-    return {type,price:null}; // السعر يؤخذ من جدول «أسعار التوصيل ← أسعار خاصة»
-  }
-  return {type:"",price:null};
-}
 function currentDeliveryMethod(){
   if(isSpecialDeliverySelected()) return "special";
   return (deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked)?"office":"home";
 }
-function setDeliveryMethod(method,special){
+function setDeliveryMethod(method){
   const isSpecial=method==="special";
   const isOffice=method==="office";
-  const sd=(isSpecial&&special&&typeof special==="object"&&(special.type==="free"||special.type==="home"||special.type==="office"))?special:null;
   if(deliveryMethodHomeRadio) deliveryMethodHomeRadio.checked=!isOffice&&!isSpecial;
   if(deliveryMethodOfficeRadio) deliveryMethodOfficeRadio.checked=isOffice;
   if(deliveryMethodSpecialRadio) deliveryMethodSpecialRadio.checked=isSpecial;
-  document.querySelectorAll('input[name="specialDeliveryType"]').forEach(r=>{r.checked=!!sd&&r.value===sd.type;});
   window.updateDeliveryMethodUI();
 }
 window.updateDeliveryMethodUI();
@@ -2536,7 +2522,6 @@ window.save=async()=>{
     deliveryMethod:currentDeliveryMethod(),
     shippingHome:(!isSpecialDeliverySelected()&&currentDeliveryMethod()==="home")?(shippingHomeSelect?.dataset.value||""):"",
     shippingOffice:(!isSpecialDeliverySelected()&&currentDeliveryMethod()==="office")?(shippingOfficeSelect?.dataset.value||""):"",
-    specialDelivery:currentSpecialDelivery(),
     image:"",
     images:[],
     updatedAt:serverTimestamp()
@@ -2545,7 +2530,6 @@ window.save=async()=>{
   if(!data.name||data.price<0||data.stock<0||!selectedImages.length){
     show("أكمل بيانات المنتج المطلوبة وأضف صورة واحدة على الأقل.","err");return;
   }
-  if(data.specialDelivery&&!data.specialDelivery.type){show("اختر نوع التوصيل في «أسعار خاصة»: مكتب أو باب دار أو مجاني.","err");return;}
   if(enteredOldPrice>0 && enteredOldPrice<=currentPrice){
     show("السعر القديم يجب أن يكون أكبر من السعر الحالي حتى يظهر التخفيض.","err");return;
   }
@@ -2642,7 +2626,7 @@ window.editProduct=id=>{
  setMultiSelectValue(shippingHomeSelect,p.shippingHome||"");
  setMultiSelectValue(shippingOfficeSelect,p.shippingOffice||"");
  // منتجات قديمة بدون طريقة توصيل محفوظة: نخمّن الطريقة من البيانات الموجودة حتى لا تتعطل عند التعديل.
- setDeliveryMethod(p.deliveryMethod||((!p.shippingHome&&p.shippingOffice)?"office":"home"),p.specialDelivery||null);
+ setDeliveryMethod(p.deliveryMethod||((!p.shippingHome&&p.shippingOffice)?"office":"home"));
  document.getElementById("backToProductsBtn")?.classList.remove("hidden");
  try{sessionStorage.setItem("bazarAdminView","product");sessionStorage.setItem("bazarEditingProduct",id);}catch(e){}
  showView("product",document.querySelector('.nav-item[data-view="product"]'),false);
