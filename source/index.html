@@ -750,6 +750,9 @@ function firestoreValue(v){
   if(v.mapValue) return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,firestoreValue(x)]));
   return null;
 }
+// معرّف الوثيقة من اسمها في REST: يأتي مُرمَّزًا (%D8%...) إذا كان المعرّف عربيًا، فنفكّ ترميزه
+// ليطابق حقل category المحفوظ في المنتجات (وإلا تظهر الفئة فارغة).
+function __docId(name){const t=String(name||"").split("/").pop();try{return decodeURIComponent(t)}catch{return t}}
 function firestoreDocData(docSnap){
   const out={};
   for(const [k,v] of Object.entries(docSnap.fields||{})) out[k]=firestoreValue(v);
@@ -761,7 +764,7 @@ function mapRestProduct(docSnap,index){
   const image=data.image||data.imageUrl||data.photo||imgs[0]||"./logo.svg";
   return {
     id:index+1,
-    firestoreId:(docSnap.name||"").split("/").pop(),
+    firestoreId:__docId(docSnap.name),
     sku:String(data.sku||data.SKU||data.reference||data.ref||data.code||"").trim(),
     name:data.name||data.product||"منتج بدون اسم",
     name_fr:data.name_fr||"",
@@ -1016,7 +1019,7 @@ async function restGetCategories(){
     (d.documents||[]).forEach(x=>all.push(x));
     url=d.nextPageToken?FIRESTORE_REST_BASE+"categories?pageSize=300&pageToken="+encodeURIComponent(d.nextPageToken):null;
   }
-  return all.map(docSnap=>({key:(docSnap.name||"").split("/").pop(),...firestoreDocData(docSnap)}));
+  return all.map(docSnap=>({key:__docId(docSnap.name),...firestoreDocData(docSnap)}));
 }
 
 // ===== تحميل سريع عبر REST لقسمي "تسوّق حسب الفئة" و"أحدث المنتجات" =====
@@ -1043,6 +1046,26 @@ async function loadFastCatalog(attempt){
   if(attempt<1){setTimeout(()=>loadFastCatalog(attempt+1),2000);return;}
   products=[];displayProducts();renderHomeHighlights();
 }
+
+// تحديث التصنيفات تلقائيًا دون إعادة تحميل الصفحة. نقرأ التصنيفات فقط (طلب صغير)
+// مباشرة من Firestore، ونحدّث الواجهة عند تغيّر الاسم أو الأيقونة أو حالة الإخفاء.
+(function startLiveCategoryRefresh(){
+  let busy=false,last="";
+  const refresh=async()=>{
+    if(busy||document.visibilityState==="hidden")return;
+    busy=true;
+    try{
+      const cats=await restGetCategories();
+      const sig=JSON.stringify(cats.map(c=>[c.key,c.name,c.name_fr,c.icon,c.hidden,c.slug]));
+      if(sig!==last){last=sig;applyStoreCategories(cats);try{localStorage.setItem("bazarCategoriesCache",JSON.stringify(cats));}catch(_e){}}
+    }catch(e){console.warn("Live category refresh failed",e)}
+    finally{busy=false}
+  };
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refresh()});
+  window.addEventListener("focus",refresh);
+  setInterval(refresh,10000);
+  setTimeout(refresh,1200);
+})();
 
 // اقرأ الكاش فورًا، ثم اطلب البيانات مباشرة بدون انتظار تحميل Firebase SDK.
 (function loadLocalFooterFirst(){
