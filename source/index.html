@@ -1047,6 +1047,26 @@ async function loadFastCatalog(attempt){
   products=[];displayProducts();renderHomeHighlights();
 }
 
+// تحديث التصنيفات تلقائيًا دون إعادة تحميل الصفحة. نقرأ التصنيفات فقط (طلب صغير)
+// مباشرة من Firestore، ونحدّث الواجهة عند تغيّر الاسم أو الأيقونة أو حالة الإخفاء.
+(function startLiveCategoryRefresh(){
+  let busy=false,last="";
+  const refresh=async()=>{
+    if(busy||document.visibilityState==="hidden")return;
+    busy=true;
+    try{
+      const cats=await restGetCategories();
+      const sig=JSON.stringify(cats.map(c=>[c.key,c.name,c.name_fr,c.icon,c.hidden,c.slug]));
+      if(sig!==last){last=sig;applyStoreCategories(cats);try{localStorage.setItem("bazarCategoriesCache",JSON.stringify(cats));}catch(_e){}}
+    }catch(e){console.warn("Live category refresh failed",e)}
+    finally{busy=false}
+  };
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refresh()});
+  window.addEventListener("focus",refresh);
+  setInterval(refresh,10000);
+  setTimeout(refresh,1200);
+})();
+
 // اقرأ الكاش فورًا، ثم اطلب البيانات مباشرة بدون انتظار تحميل Firebase SDK.
 (function loadLocalFooterFirst(){
   try{const local=JSON.parse(localStorage.getItem("bazarFooterSettings")||"null");if(local)applyFooterData(local);}catch(_e){}
