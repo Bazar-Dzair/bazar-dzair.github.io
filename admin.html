@@ -22,7 +22,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="admin-style.css?v=fe114dd0" rel="stylesheet"/>
+<link href="admin-style.css?v=a1793e6d" rel="stylesheet"/>
 <style>/* أيقونات SVG للتصميم الجديد */.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}.nav-item .i,.logout-side .i,.store-mini .i{width:19px;height:19px}.nav-item,.logout-side,.store-mini{display:flex;align-items:center;gap:10px}.dash-stat-icon,.dash-hero-metric-ic,.dash-quick button span{display:inline-flex;align-items:center;justify-content:center}.dash-stat-icon .i{width:20px;height:20px}.dash-hero-metric .dash-hero-metric-ic{display:grid;place-items:center}.dash-hero-metric-ic .i{width:22px;height:22px}.dash-quick button span .i{width:19px;height:19px}.orange-btn,.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}.dash-panel-head h2,.dash-section-title{display:flex;align-items:center;gap:8px}.dash-panel-head h2 .i,.dash-section-title .i{color:#c2410c}.tips-rocket{display:flex;align-items:center;justify-content:center}.tips-rocket .i{width:28px;height:28px}.dash-hero-kicker{display:flex;align-items:center;gap:6px}</style>
 <!-- tokens.css يُحمَّل بعد الـ CSS الداخلي عمدًا حتى تطغى قيمه على :root أعلاه -->
 <link href="tokens.css?v=6482079b" rel="stylesheet"/>
@@ -152,6 +152,7 @@
 <div class="delivery-method-toggle">
 <label class="delivery-method-opt"><input checked="" id="deliveryMethodHome" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="home"/><span>🏠 توصيل باب دار</span></label>
 <label class="delivery-method-opt"><input id="deliveryMethodOffice" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="office"/><span>🏤 توصيل للمكتب</span></label>
+<label class="delivery-method-opt"><input id="deliveryMethodSpecial" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="special"/><span>🏷️ أسعار خاصة</span></label>
 </div>
 <div id="deliveryMethodHomeFields" style="margin-top:12px">
 <label>شركات التوصيل — باب الدار</label>
@@ -160,14 +161,21 @@
 <div class="multi-select-menu" id="shippingHomeMenu"></div>
 </div>
 </div>
+<div id="deliveryMethodSpecialFields" style="margin-top:12px;display:none">
+<label>🏷️ أسعار خاصة — اختر نوع التوصيل (يُطبَّق على كل الولايات)</label>
+<div class="delivery-method-toggle">
+<label class="delivery-method-opt"><input id="specialTypeFree" name="specialDeliveryType" onchange="window.updateDeliveryMethodUI()" type="radio" value="free"/><span>🎁 توصيل مجاني — كل الولايات</span></label>
+<label class="delivery-method-opt"><input id="specialTypeHome" name="specialDeliveryType" onchange="window.updateDeliveryMethodUI()" type="radio" value="home"/><span>🏠 توصيل باب دار — كل الولايات</span></label>
+<label class="delivery-method-opt"><input id="specialTypeOffice" name="specialDeliveryType" onchange="window.updateDeliveryMethodUI()" type="radio" value="office"/><span>🏤 توصيل للمكتب — كل الولايات</span></label>
+</div>
+<div class="pf-field" id="specialDeliveryPriceWrap" style="margin-top:12px;display:none"><label for="specialDeliveryPrice">سعر التوصيل (دج)</label><input id="specialDeliveryPrice" min="0" placeholder="مثال: 400" step="50" type="number"/><small class="hint">يُطبَّق نفس السعر على كل الولايات لهذا المنتج فقط.</small></div>
+</div>
 <div id="deliveryMethodOfficeFields" style="margin-top:12px;display:none">
 <label>شركات التوصيل — المكتب</label>
 <div class="multi-select empty" data-value="" id="shippingOfficeSelect">
 <button class="multi-select-btn" onclick="toggleMultiSelect(this)" type="button">اختر شركة</button>
 <div class="multi-select-menu" id="shippingOfficeMenu"></div>
 </div>
-<label class="check-option" style="margin-top:12px"><input id="useSpecialOfficePrice" type="checkbox"/><span>🏷️ استعمال الأسعار الخاصة (توصيل المكتب) لهذا المنتج</span></label>
-<small class="hint" style="display:block;margin-top:6px">يُطبَّق «السعر الخاص» (من أسعار التوصيل ← أسعار خاصة) على هذا المنتج فقط. إذا لم تُدخل سعرًا خاصًا لولاية ما، يُستعمل سعر المكتب العادي.</small>
 </div>
 </div></div><div class="pf-subsection pf-descriptions"><div class="pf-section-head"><h2>وصف المنتج</h2><p>اكتب وصفاً واضحاً بالعربية والفرنسية عند الحاجة</p></div><div class="pf-description-grid"><div class="product-desc-half pf-description-field"><label>الوصف</label><textarea id="description" placeholder="اكتب وصفًا واضحًا للمنتج..."></textarea></div><div class="product-desc-half pf-description-field"><label>الوصف بالفرنسية (اختياري)</label><textarea id="description_fr" placeholder="Texte descriptif en français (facultatif)..."></textarea><small class="hint">إذا تركته فارغًا، يظهر الوصف العربي للزبون الفرنسي أيضًا.</small></div></div></div></section><section class="pf-section pf-group" data-group="03"><div class="pf-group-heading"><span class="pf-group-number">03</span><div><h2>خصائص المنتج وصوره</h2><p>الألوان والمقاسات والصور المتاحة</p></div></div><div class="pf-subsection pf-variants"><div class="pf-section-head"><h2>الألوان والمقاسات</h2><p>أضف الخيارات المتوفرة ليختارها الزبون قبل الطلب</p></div><div class="full variant-section pf-variants-inner">
 <div class="display-options-title"><b>🎨 الألوان والقياسات <span class="field-optional">اختياري</span></b><small>أضف الألوان أو القياسات المتوفرة ليختارها الزبون في صفحة المنتج قبل الطلب. اتركها فارغة إن كان المنتج لا يحتاجها.</small></div>
@@ -401,7 +409,7 @@
 </div>
 <div class="shipping-rates-section hidden" id="shippingSectionSpecial">
 <h2 class="shipping-rates-section-title">🏷️ أسعار التوصيل الخاصة – المكتب <small style="font-weight:600;color:#8b94a1;font-size:11px">(69 ولاية)</small></h2>
-<p style="margin:0 0 10px;font-size:12px;line-height:1.7;color:#667085;font-weight:600">أسعار توصيل خاصة بالمكتب فقط، تُطبَّق على المنتجات التي تفعّل لها خيار «استعمال الأسعار الخاصة» في نموذج المنتج. اترك الخانة فارغة لاستعمال سعر المكتب العادي لتلك الولاية.</p>
+<p style="margin:0 0 10px;font-size:12px;line-height:1.7;color:#667085;font-weight:600">أسعار توصيل خاصة بالمكتب فقط، مخزّنة للاستعمال لاحقًا ولا ترتبط حاليًا بخيار «🏷️ أسعار خاصة» في نموذج المنتج. اترك الخانة فارغة لاستعمال سعر المكتب العادي لتلك الولاية.</p>
 <div class="shipping-rates-panel">
 <div class="shipping-rates-head cols-special"><div>رقم</div><div>الولاية</div><div>السعر الخاص (دج)</div></div>
 <div id="shippingRatesBodySpecial"><div class="empty-card">⏳ جاري تحميل الأسعار...</div></div>
@@ -420,8 +428,8 @@
 <div class="modal hidden" id="settingsModal"><div class="modal-card"><button class="modal-close" onclick="closeSetting()">×</button><div class="modal-icon" id="settingModalIcon">⚙</div><h2 id="settingModalTitle">الإعداد</h2><p class="modal-desc" id="settingModalDesc"></p><div id="settingModalBody"></div><div class="modal-actions"><button class="green" onclick="saveSetting()">💾 حفظ الإعدادات</button><button class="gray" onclick="closeSetting()">إلغاء</button></div></div></div>
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
-<script src="admin-init.js?v=26cd350f"></script>
-<script src="admin-app.js?v=0745f33e" type="module"></script>
+<script src="admin-init.js?v=708c1124"></script>
+<script src="admin-app.js?v=22679c9c" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
