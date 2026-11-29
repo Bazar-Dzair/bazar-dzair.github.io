@@ -1394,6 +1394,7 @@ window.bulkDeleteProducts=async()=>{
   const btn=document.getElementById("bulkDeleteProducts"); if(btn)btn.disabled=true;
   try{await Promise.all(ids.map(id=>deleteDoc(doc(db,"products",id)))); products=products.filter(p=>!selectedProducts.has(p.id)); selectedProducts.clear();
     const total=Math.max(1,Math.ceil(getFilteredProducts().length/ITEMS_PER_PAGE)); if(productsPage>total)productsPage=total; render();updateStats();show(`تم حذف ${ids.length} منتج بنجاح ✅`,"ok");
+    window.bazarQueueFresh(ids.map(id=>({op:"remove",id:String(id)})));
     window.bazarRefreshSeoAfterDelete();
   }catch(e){console.error(e);show("تعذر حذف بعض المنتجات: "+(e.message||"خطأ غير معروف"),"err");}
   finally{updateBulkUi("products");}
@@ -1842,6 +1843,37 @@ window.bazarCheckWorker=async function(){
 // ===== تشغيل تحديث صفحات SEO بعد تغيير البانر =====
 // POST /trigger-seo على الـ Worker: يتحقق من توكن الأدمن ثم يشغّل GitHub Action. لا يرمي خطأ أبدًا،
 // بل يرجع {ok, message} حتى لا يُفسد مسار حفظ الإعدادات. توكن GitHub يبقى داخل الـ Worker فقط.
+// ===== نشر المنتج فورًا بلا قراءة Firestore =====
+// كل حفظ/حذف/نشر يُسجَّل هنا ثم يُرسَل مع طلب /trigger-seo؛ الـ workflow يكتبه في fresh.json (ملف ثابت)
+// فتقرؤه الصفحة الرئيسية فوق catalog.json خلال دقيقة أو اثنتين بدل انتظار الـ cron (6 ساعات).
+// نُرسل آخر العمليات كلها في كل مرة (غير مؤذٍ إن تكرّرت) لأن GitHub يُسقط الطلبات المنتظرة المتتالية.
+window.__bazarFreshOps=[];
+window.bazarQueueFresh=function(ops){
+  const q=window.__bazarFreshOps;
+  (ops||[]).forEach(o=>{
+    if(!o||!o.id)return;
+    const i=q.findIndex(x=>x.id===o.id);
+    if(i>=0)q.splice(i,1);
+    q.push(o);
+  });
+  while(q.length>24)q.shift();
+};
+window.bazarFreshPayload=function(){
+  const q=window.__bazarFreshOps,out=[];let size=0;
+  for(let i=q.length-1;i>=0;i--){
+    const n=JSON.stringify(q[i]).length+1;
+    if(size+n>52000)break;
+    size+=n;out.unshift(q[i]);
+  }
+  return out.length?{ops:out}:null;
+};
+window.bazarFreshOpFrom=function(id,p){
+  if(!id||!p)return null;
+  const f={};
+  ["name","name_fr","slug","sku","price","oldPrice","category","stock","published","featured","showReviews","description","description_fr","image","images","shippingHome","shippingOffice","deliveryMethod"].forEach(k=>{if(p[k]!==undefined)f[k]=p[k];});
+  if(f.images&&!Array.isArray(f.images))delete f.images;
+  return{op:"upsert",id:String(id),f};
+};
 window.bazarTriggerSeo=async function(){
   const user=window.bazarAuth&&window.bazarAuth.currentUser;
   if(!user)return{ok:false,message:"جلسة الدخول انتهت، سجّل الدخول من جديد"};
@@ -1854,7 +1886,7 @@ window.bazarTriggerSeo=async function(){
     const r=await fetch(BAZAR_WORKER_BASE+"/trigger-seo",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({idToken}),
+      body:JSON.stringify(Object.assign({idToken},(function(){const f=window.bazarFreshPayload&&window.bazarFreshPayload();return f?{fresh:f}:{};})())),
       signal:ctrl.signal
     });
     let j=null;
@@ -2563,6 +2595,7 @@ window.save=async()=>{
   }
 
   const wasEditing=!!editing;
+  let freshId=editing||"";
   if(editing) {
     await updateDoc(doc(db,"products",editing),data);
     const idx=products.findIndex(x=>x.id===editing);
@@ -2575,6 +2608,7 @@ window.save=async()=>{
     // إضافة واحدة فقط مهما ضغط المستخدم على الزر بسرعة.
     data.createdAt=serverTimestamp();
     const newRef=await addDoc(collection(db,"products"),data);
+    freshId=newRef.id;
     // المنتج بلا اسم فرنسي واسمه عربي: الرابط يحتاج معرّف الوثيقة (produit-xxxxxx) الذي لا يتوفر إلا بعد الإضافة.
     const finalSlug=productSlugOf({name:data.name,name_fr:data.name_fr,id:newRef.id});
     if(finalSlug!==data.slug){ try{ await updateDoc(newRef,{slug:finalSlug}); data.slug=finalSlug; }catch(_e){} }
@@ -2588,6 +2622,7 @@ window.save=async()=>{
   // (الرئيسية + /product-category/ + /product/)، تمامًا كما يفعل الحذف. نستخدم نفس الآلية
   // المُجرَّبة أصلاً لحذف المنتجات (بها تأخير قصير يُجمّع حفظات متتالية في تشغيل واحد، ولا
   // ترمي خطأ عند الفشل) بدل الانتظار حتى الـ cron القادم (حتى 6 ساعات).
+  window.bazarQueueFresh([window.bazarFreshOpFrom(freshId,data)]);
   window.bazarRefreshSeoAfterDelete();
   if(!wasEditing) resetForm();
  }catch(e){
@@ -2648,6 +2683,7 @@ window.toggleProductPublish=async id=>{
     p.published=next; render(); updateStats();
     show(next?"تم نشر المنتج في المتجر ✅":"تم إيقاف نشر المنتج ✅","ok");
     // نشر/إخفاء منتج يُغيّر أيضًا صفحات SEO الثابتة (نفس منطق التعليق أعلاه في حفظ المنتج).
+    window.bazarQueueFresh([window.bazarFreshOpFrom(id,p)]);
     window.bazarRefreshSeoAfterDelete();
   }catch(e){show("تعذر تغيير حالة النشر: "+(e.message||"خطأ غير معروف"),"err");}
 };
@@ -2660,6 +2696,7 @@ window.removeProduct=async id=>{
    render();
    updateStats();
    show("تم الحذف ✅","ok");
+   window.bazarQueueFresh([{op:"remove",id:String(id)}]);
    window.bazarRefreshSeoAfterDelete();
  }catch(e){show("تعذر الحذف.","err")}
 };
