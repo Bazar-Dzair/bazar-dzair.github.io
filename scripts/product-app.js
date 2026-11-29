@@ -1026,7 +1026,22 @@ function computeDeliveryOptions(w){
   }
   return opts;
 }
+// تشخيص اختياري: افتح أي صفحة منتج مع ?dbg=1 ليظهر شريط يبيّن نسخة الكود وبيانات التوصيل المحفوظة للمنتج. لا يظهر لباقي الزبائن.
+function renderDeliveryDebug(){
+  try{
+    if(new URLSearchParams(location.search).get("dbg")!=="1") return;
+    let d=document.getElementById("bazarDeliveryDebug");
+    if(!d){
+      d=document.createElement("div");d.id="bazarDeliveryDebug";
+      d.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#111;color:#0f0;font:12px/1.5 monospace;padding:8px 10px;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-all";
+      document.body.appendChild(d);
+    }
+    const rates=Object.keys(shippingRatesData||{}).length;
+    d.textContent="JS=special-v2 | id="+(product?.firestoreId||"?")+" | specialDelivery="+JSON.stringify(product?.specialDelivery===undefined?"(absent)":product.specialDelivery)+" | deliveryMethod="+JSON.stringify(product?.deliveryMethod||"")+" | rates="+rates;
+  }catch(_e){}
+}
 function renderDeliveryRange(){
+  renderDeliveryDebug();
   try{
     const host=document.getElementById("shipping");
     if(!host||!host.parentNode) return;
