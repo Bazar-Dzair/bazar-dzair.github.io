@@ -229,19 +229,15 @@ const deliveryMethodSpecialRadio=document.getElementById("deliveryMethodSpecial"
 const deliveryMethodHomeFields=document.getElementById("deliveryMethodHomeFields");
 const deliveryMethodOfficeFields=document.getElementById("deliveryMethodOfficeFields");
 const deliveryMethodSpecialFields=document.getElementById("deliveryMethodSpecialFields");
-const specialDeliveryPriceWrap=document.getElementById("specialDeliveryPriceWrap");
-const specialDeliveryPriceInput=document.getElementById("specialDeliveryPrice");
 window.updateDeliveryMethodUI=function(){
   const isSpecial=isSpecialDeliverySelected();
   const isOffice=!!(deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked);
   if(deliveryMethodHomeFields) deliveryMethodHomeFields.style.display=(!isOffice&&!isSpecial)?"block":"none";
   if(deliveryMethodOfficeFields) deliveryMethodOfficeFields.style.display=isOffice?"block":"none";
   if(deliveryMethodSpecialFields) deliveryMethodSpecialFields.style.display=isSpecial?"block":"none";
-  const st=specialDeliveryType();
-  if(specialDeliveryPriceWrap) specialDeliveryPriceWrap.style.display=(isSpecial&&(st==="home"||st==="office"))?"block":"none";
 };
 // «أسعار خاصة»: نوع التوصيل (مكتب / باب دار / مجاني) لكل الولايات الـ69.
-// السعر: إن كُتب في خانة «إضافة سعر توصيل» فهو لكل الولايات، وإلا يُؤخذ سعر كل ولاية من جدول «أسعار التوصيل ← أسعار خاصة».
+// السعر دائمًا من جدول «أسعار التوصيل ← أسعار خاصة» حسب ولاية الزبون.
 // يُحفظ: deliveryMethod="special" + specialDelivery={type,price|null}.
 function isSpecialDeliverySelected(){return !!(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked);}
 function specialDeliveryType(){const el=document.querySelector('input[name="specialDeliveryType"]:checked');return el?el.value:"";}
@@ -250,9 +246,7 @@ function currentSpecialDelivery(){
   const type=specialDeliveryType();
   if(type==="free") return {type:"free",price:0};
   if(type==="home"||type==="office"){
-    const raw=String(specialDeliveryPriceInput?.value??"").trim();
-    const price=Number(raw);
-    return {type,price:(raw===""||!Number.isFinite(price)||price<0)?null:price};
+    return {type,price:null}; // السعر يؤخذ من جدول «أسعار التوصيل ← أسعار خاصة»
   }
   return {type:"",price:null};
 }
@@ -268,7 +262,6 @@ function setDeliveryMethod(method,special){
   if(deliveryMethodOfficeRadio) deliveryMethodOfficeRadio.checked=isOffice;
   if(deliveryMethodSpecialRadio) deliveryMethodSpecialRadio.checked=isSpecial;
   document.querySelectorAll('input[name="specialDeliveryType"]').forEach(r=>{r.checked=!!sd&&r.value===sd.type;});
-  if(specialDeliveryPriceInput) specialDeliveryPriceInput.value=(sd&&sd.type!=="free"&&sd.price!=null)?String(sd.price):"";
   window.updateDeliveryMethodUI();
 }
 window.updateDeliveryMethodUI();

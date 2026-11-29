@@ -168,7 +168,8 @@
 <label class="delivery-method-opt"><input id="specialTypeHome" name="specialDeliveryType" onchange="window.updateDeliveryMethodUI()" type="radio" value="home"/><span>🏠 توصيل باب دار — كل الولايات</span></label>
 <label class="delivery-method-opt"><input id="specialTypeFree" name="specialDeliveryType" onchange="window.updateDeliveryMethodUI()" type="radio" value="free"/><span>🎁 توصيل مجاني — كل الولايات</span></label>
 </div>
-<div class="pf-field" id="specialDeliveryPriceWrap" style="margin-top:12px;display:none"><label for="specialDeliveryPrice">➕ إضافة سعر توصيل (دج)</label><input id="specialDeliveryPrice" min="0" placeholder="مثال: 400" step="50" type="number"/><small class="hint">يُطبَّق هذا السعر على كل الولايات لهذا المنتج فقط. اتركه فارغًا لاستعمال سعر كل ولاية من جدول «أسعار التوصيل ← 🏷️ أسعار خاصة».</small></div>
+<small class="hint" style="display:block;margin-top:10px;line-height:1.8">سعر التوصيل يؤخذ تلقائيًا من جدول «أسعار التوصيل ← 🏷️ أسعار خاصة» حسب ولاية الزبون (مجاني = 0 دج لكل الولايات).</small>
+
 </div>
 <div id="deliveryMethodOfficeFields" style="margin-top:12px;display:none">
 <label>شركات التوصيل — المكتب</label>
@@ -409,7 +410,7 @@
 </div>
 <div class="shipping-rates-section hidden" id="shippingSectionSpecial">
 <h2 class="shipping-rates-section-title">🏷️ أسعار التوصيل الخاصة <small style="font-weight:600;color:#8b94a1;font-size:11px">(69 ولاية)</small></h2>
-<p style="margin:0 0 10px;font-size:12px;line-height:1.7;color:#667085;font-weight:600">أسعار خاصة مستقلة بذاتها (لا ترتبط بأسعار باب الدار ولا المكتب): سعر واحد لكل ولاية من الـ69 ولاية، وتُستعمل للمنتجات التي تختار لها «🏷️ أسعار خاصة» ونوع توصيل (مكتب / باب دار) دون كتابة سعر في نموذج المنتج. إن كتبت سعرًا في نموذج المنتج فهو يتجاوز هذا الجدول. الخانة الفارغة = التوصيل غير متوفر في تلك الولاية، و0 = توصيل مجاني.</p>
+<p style="margin:0 0 10px;font-size:12px;line-height:1.7;color:#667085;font-weight:600">أسعار خاصة مستقلة بذاتها (لا ترتبط بأسعار باب الدار ولا المكتب): سعر واحد لكل ولاية من الـ69 ولاية، وتُستعمل للمنتجات التي تختار لها «🏷️ أسعار خاصة» ونوع توصيل (مكتب / باب دار) دون كتابة سعر في نموذج المنتج. الخانة الفارغة = التوصيل غير متوفر في تلك الولاية، و0 = توصيل مجاني.</p>
 <div class="shipping-rates-bulk" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
 <span>تعبئة تلقائية (بدون كتابة يدوية):</span>
 <button class="outline-action bd-btn bd-btn-outline" onclick="fillSpecialRates('home')" type="button">نسخ أسعار باب الدار</button>
@@ -437,7 +438,7 @@
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
 <script src="admin-init.js?v=d75255d2"></script>
-<script src="admin-app.js?v=8b262033" type="module"></script>
+<script src="admin-app.js?v=33e581ec" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
