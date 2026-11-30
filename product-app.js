@@ -612,6 +612,7 @@ function bazarDebugBanner(){
   }catch(_e){}
 }
 function render(p){product=p;
+try{selectedAddonIds=[];renderAddonsBox();}catch(_e){}
 try{syncSpecialWilayaOptions();}catch(_e){}
 setTimeout(bazarDebugBanner,0);
 // tp: الاسم والوصف المعروضان للزبون حسب اللغة الحالية (name_fr/description_fr إن توفرا).
@@ -999,6 +1000,38 @@ window.backToProduct=()=>{
   syncStepWithUrl();
 };
 let selectedDeliveryType=null;
+// ===== إضافات/اكسسوارات اختيارية (لمنتجات Guepex ou Kazi Tour فقط) =====
+let selectedAddonIds=[];
+function productAddonList(){ return product && product.deliveryMethod==="guepexkazi" && Array.isArray(product.addons) ? product.addons.filter(a=>a&&a.id&&Number(a.price)>=0) : []; }
+function addonsTotal(){ return productAddonList().filter(a=>selectedAddonIds.includes(a.id)).reduce((s,a)=>s+Number(a.price||0),0); }
+function renderAddonsBox(){
+  const wrap=document.getElementById("deliveryTypeWrap");
+  if(!wrap) return;
+  let box=document.getElementById("addonsBox");
+  const list=productAddonList();
+  if(!list.length){ if(box) box.remove(); selectedAddonIds=[]; return; }
+  if(!box){
+    box=document.createElement("div");
+    box.id="addonsBox";
+    box.style.cssText="margin:12px 0;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fafafa";
+    wrap.parentNode.insertBefore(box, wrap.nextSibling);
+  }
+  const fr=!!(window.BazarI18n&&BazarI18n.getLang&&BazarI18n.getLang()==="fr");
+  box.innerHTML='<div style="font-weight:800;margin-bottom:8px">'+(fr?"Accessoires supplémentaires (optionnel)":"إضافات واكسسوارات (اختياري)")+'</div>'
+    + list.map(a=>{
+        const name=fr&&a.nameFr?a.nameFr:a.nameAr;
+        const on=selectedAddonIds.includes(a.id);
+        return '<label style="display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px dashed #e5e7eb;cursor:pointer">'
+          +'<input type="checkbox" value="'+esc(a.id)+'"'+(on?' checked':'')+' style="width:18px;height:18px">'
+          +'<span style="flex:1;font-weight:600">'+esc(name)+'</span>'
+          +'<span style="font-weight:800;color:#c2410c">+ '+money(Number(a.price||0))+'</span></label>';
+      }).join("");
+  box.querySelectorAll('input[type=checkbox]').forEach(cb=>cb.addEventListener('change',()=>{
+    selectedAddonIds=Array.from(box.querySelectorAll('input:checked')).map(x=>x.value);
+    updateTotal();
+  }));
+}
+
 function computeAvail(prod,wil){
   const P=carrierCodes(prod),W=carrierCodes(wil);
   if(!P.length) return {available:true,codes:W};
@@ -1117,7 +1150,7 @@ function renderDeliveryOptions(opts){
 window.selectDeliveryType=k=>{selectedDeliveryType=k;updateTotal();saveCheckoutDraft();};
 function updateTotal(){
   const w=document.getElementById("wilaya").value;
-  const base=Number(product?.price||0)*quantity;
+  const base=Number(product?.price||0)*quantity+addonsTotal();
   const opts=computeDeliveryOptions(w);
   renderDeliveryOptions(opts);
   renderDeliveryRange();
@@ -1225,7 +1258,7 @@ try{
 const s=chosen.price;
 const deliveryTypeLabel=CARRIER_KEYS_STORE.includes(selectedDeliveryType)?CARRIER_DELIVERY_TYPE_LABEL[selectedDeliveryType]:selectedDeliveryType==="special"?"أسعار خاصة":selectedDeliveryType==="office"?"المكتب":"المنزل";
 const carrierNames=chosen.codes.map(c=>carrierLabels[c]||c).join(" + ");
-const total=Number(product.price||0)*quantity+s;
+const total=Number(product.price||0)*quantity+addonsTotal()+s;
 const orderPayload={
   customerName: n,
   customerPhone: ph,
@@ -1234,6 +1267,7 @@ const orderPayload={
   product: product.name,
   productId: product.firestoreId || product.id || "",
   quantity: quantity,
+  addons: selectedAddonIds.slice(),
   price: Number(product.price),
   shipping: s,
   deliveryType: deliveryTypeLabel,

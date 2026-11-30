@@ -2428,7 +2428,41 @@ function setBtnSaving(on){
 // للتفعيل بالنقر، مع إمكانية إضافة قياس مخصّص غير موجود في القائمة الجاهزة. =====
 const CLOTHING_SIZE_PRESETS=["XS","S","M","L","XL","XXL","XXXL"];
 const SHOE_SIZE_PRESETS=["35","36","37","38","39","40","41","42","43","44","45","46"];
-let productColors=[];     // [{name,hexes:[...]}] — hexes قد يحمل لونًا واحدًا أو عدة ألوان مدموجة (كحذاء أبيض×أحمر×أزرق)
+let productColors=[];
+// ===== الإضافات/الاكسسوارات الاختيارية (تظهر فقط عند اختيار Guepex ou Kazi Tour) =====
+let productAddons=[];
+function newAddonId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function addonsEditorVisible(){ return currentDeliveryMethod()==="guepexkazi"; }
+function escAddon(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function renderAddonsEditor(){
+  const wrap=document.getElementById("addonsEditorWrap");
+  if(!wrap) return;
+  if(!addonsEditorVisible()){ wrap.style.display="none"; wrap.innerHTML=""; return; }
+  wrap.style.display="block";
+  const rows=productAddons.map((x,i)=>
+    '<div class="addon-row" data-i="'+i+'" style="display:grid;grid-template-columns:1fr 1fr 110px auto;gap:6px;margin-bottom:6px">'
+    +'<input data-f="nameAr" placeholder="الاسم بالعربية" value="'+escAddon(x.nameAr)+'">'
+    +'<input data-f="nameFr" placeholder="Nom en français" value="'+escAddon(x.nameFr)+'">'
+    +'<input data-f="price" type="number" min="0" step="50" placeholder="السعر دج" value="'+escAddon(x.price)+'">'
+    +'<button type="button" data-del="'+i+'" style="padding:0 10px">🗑️</button></div>'
+  ).join("");
+  wrap.innerHTML='<div style="font-weight:800;margin:10px 0 4px">🧩 الإضافات والاكسسوارات (اختيارية للزبون)</div>'
+    +'<small class="hint" style="display:block;line-height:1.8;margin-bottom:8px">يختار الزبون ما يريد، ويُضاف سعر كل إضافة إلى سعر المنتج. مثال: زوج مجاذف 12500 دج.</small>'
+    +rows
+    +'<button type="button" id="addAddonBtn" style="margin-top:4px">+ إضافة اكسسوار</button>';
+  wrap.querySelector("#addAddonBtn").onclick=()=>{ productAddons.push({id:newAddonId(),nameAr:"",nameFr:"",price:0}); renderAddonsEditor(); };
+  wrap.querySelectorAll(".addon-row input").forEach(inp=>inp.addEventListener("input",()=>{
+    const a=productAddons[Number(inp.closest(".addon-row").dataset.i)];
+    if(!a) return;
+    a[inp.dataset.f]= inp.dataset.f==="price" ? (Number(inp.value)||0) : inp.value;
+  }));
+  wrap.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{ productAddons.splice(Number(b.dataset.del),1); renderAddonsEditor(); });
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest("button");
+  if(b&&b.textContent.includes("مسح النموذج")){ productAddons=[]; renderAddonsEditor(); }
+},true);
+     // [{name,hexes:[...]}] — hexes قد يحمل لونًا واحدًا أو عدة ألوان مدموجة (كحذاء أبيض×أحمر×أزرق)
 let pendingColorHexes=[]; // الألوان المُضافة للخيار الحالي، قبل تأكيده باسم
 let productSizes=[];      // ["M","L",...] قياسات ملابس
 let productShoeSizes=[];  // ["40","41",...] قياسات أحذية
@@ -2545,6 +2579,7 @@ window.save=async()=>{
     description:descriptionInput?.value.trim()||"",
     description_fr:descriptionFrInput?.value.trim()||"",
     colors:productColors.slice(),
+     addons:(currentDeliveryMethod()==="guepexkazi")?productAddons.filter(x=>String(x.nameAr||"").trim()).map(x=>({id:String(x.id),nameAr:String(x.nameAr).trim(),nameFr:String(x.nameFr||"").trim(),price:Number(x.price)||0})):[],
     sizes:productSizes.slice(),
     shoeSizes:productShoeSizes.slice(),
     deliveryMethod:currentDeliveryMethod(),
@@ -2648,7 +2683,9 @@ window.editProduct=id=>{
  descriptionInput.value=p.description||"";
  if(descriptionFrInput)descriptionFrInput.value=p.description_fr||"";
  // متوافق مع المنتجات القديمة (حقل hex بلون وحيد) والجديدة (حقل hexes بعدة ألوان مدموجة).
- productColors=Array.isArray(p.colors)?p.colors.filter(c=>c&&c.name).map(c=>({name:String(c.name),hexes:Array.isArray(c.hexes)?c.hexes.filter(Boolean).map(String):(c.hex?[String(c.hex)]:[])})):[];
+ productAddons=Array.isArray(p.addons)?p.addons.filter(x=>x&&x.nameAr).map(x=>({id:String(x.id||newAddonId()),nameAr:String(x.nameAr),nameFr:String(x.nameFr||""),price:Number(x.price)||0})):[];
+  setTimeout(renderAddonsEditor,0);
+  productColors=Array.isArray(p.colors)?p.colors.filter(c=>c&&c.name).map(c=>({name:String(c.name),hexes:Array.isArray(c.hexes)?c.hexes.filter(Boolean).map(String):(c.hex?[String(c.hex)]:[])})):[];
  productSizes=Array.isArray(p.sizes)?p.sizes.filter(Boolean).map(String):[];
  productShoeSizes=Array.isArray(p.shoeSizes)?p.shoeSizes.filter(Boolean).map(String):[];
  renderColorChips();renderClothingSizeChips();renderShoeSizeChips();
@@ -2759,3 +2796,10 @@ function esc(v){return String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").
 // داخل onclick="...('...')" حتى لو احتوت القيمة على ' أو \.
 function escJs(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("\\","\\\\").replaceAll("'","\\'")}
 
+// إعادة رسم محرر الإضافات عند تغيير طريقة التوصيل
+(function(){
+  const _u=window.updateDeliveryMethodUI;
+  if(typeof _u==="function"){
+    window.updateDeliveryMethodUI=function(){ _u.apply(this,arguments); try{ renderAddonsEditor(); }catch(e){} };
+  }
+})();
