@@ -764,7 +764,7 @@ function abandonedOrderRowHtml(a){
       <div class="order-cell oc-select" onclick="event.stopPropagation()"></div>
       <div class="order-cell oc-num">—</div>
       <div class="order-cell oc-customer">${esc(a.customerName||"غير متوفر")}<br><small dir="ltr" style="color:#8a93a0">${esc(phone)}</small>${a.wilaya?`<br><small style="color:#8a93a0">${esc(a.wilaya)}</small>`:""}</div>
-      <div class="order-cell oc-product"><div class="order-product-cell">${img?`<img class="order-product-img" src="${esc(img)}" onerror="this.style.display='none'">`:`<span class="order-product-img ph">📦</span>`}<div><span class="order-product-name">${esc(a.product||"منتج غير محدد")}</span>${a.variant?`<br><small>${esc(a.variant)}</small>`:""}</div></div></div>
+      <div class="order-cell oc-product"><div class="order-product-cell">${img?`<img class="order-product-img" src="${esc(img)}" onerror="this.style.display='none'">`:`<span class="order-product-img ph">📦</span>`}<div><span class="order-product-name">${esc(a.product||"منتج غير محدد")}</span>${a.variant?`<br><small>${esc(a.variant)}</small>`:""}${a.addons?`<br><small>➕ ${esc(a.addons)}</small>`:""}</div></div></div>
       <div class="order-cell oc-qty">${Number(a.quantity||1)}</div>
       <div class="order-cell oc-total">${Number(a.total)>0?money(a.total):"—"}</div>
       <div class="order-cell oc-status">${abandonedBadgeHtml(a)}</div>
