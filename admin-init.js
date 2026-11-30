@@ -933,10 +933,9 @@ renderAddonsGrid();
 
 /* ===== شركات توصيل مستقلة: Yalidine / Guepex Delivery / Kazi Tour (سعر لكل ولاية من الـ69) ===== */
 window.BZ_CARRIERS=[
-  {key:"yalidine",label:"Yalidine",icon:"🚛",tabId:"shippingTabYalidine",sectionId:"shippingSectionYalidine",bodyId:"shippingRatesBodyYalidine"},
-  {key:"guepex",label:"Guepex Delivery",icon:"🚚",tabId:"shippingTabGuepex",sectionId:"shippingSectionGuepex",bodyId:"shippingRatesBodyGuepex"},
-  {key:"kazi",label:"Kazi Tour",icon:"🚐",tabId:"shippingTabKazi",sectionId:"shippingSectionKazi",bodyId:"shippingRatesBodyKazi"}
-];
+   {key:"yalidine",label:"Yalidine",icon:"🚛",tabId:"shippingTabYalidine",sectionId:"shippingSectionYalidine",bodyId:"shippingRatesBodyYalidine"},
+   {key:"guepexkazi",label:"Guepex Delivery ou Kazi Tour",icon:"🚚",tabId:"shippingTabGuepexKazi",sectionId:"shippingSectionGuepexKazi",bodyId:"shippingRatesBodyGuepexKazi"}
+ ];
 (function(){
   const CARRIERS=window.BZ_CARRIERS;
 

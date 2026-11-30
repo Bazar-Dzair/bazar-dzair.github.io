@@ -235,7 +235,7 @@ window.updateDeliveryMethodUI=function(){ const isSpecial=isSpecialDeliverySelec
 };
 // «أسعار خاصة»: خيار مستقل — سعر التوصيل من جدول «أسعار التوصيل ← أسعار خاصة» (69 ولاية). يُحفظ deliveryMethod="special" فقط.
 function isSpecialDeliverySelected(){return !!(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked);}
-const BZ_CARRIER_KEYS=["yalidine","guepex","kazi"];
+const BZ_CARRIER_KEYS=["yalidine","guepexkazi"];
 function selectedCarrierKey(){const r=document.querySelector('input[name="deliveryMethod"]:checked');return r&&BZ_CARRIER_KEYS.includes(r.value)?r.value:null;}
 function isYalidineDeliverySelected(){return !!selectedCarrierKey();}
 function currentDeliveryMethod(){ if(isSpecialDeliverySelected()) return "special"; {const ck=selectedCarrierKey(); if(ck) return ck;}
