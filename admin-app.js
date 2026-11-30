@@ -235,7 +235,7 @@ window.updateDeliveryMethodUI=function(){ const isSpecial=isSpecialDeliverySelec
 };
 // «أسعار خاصة»: خيار مستقل — سعر التوصيل من جدول «أسعار التوصيل ← أسعار خاصة» (69 ولاية). يُحفظ deliveryMethod="special" فقط.
 function isSpecialDeliverySelected(){return !!(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked);}
-const BZ_CARRIER_KEYS=["yalidine","guepexkazi"];
+const BZ_CARRIER_KEYS=["yalidine","guepexkazi","transport"];
 function selectedCarrierKey(){const r=document.querySelector('input[name="deliveryMethod"]:checked');return r&&BZ_CARRIER_KEYS.includes(r.value)?r.value:null;}
 function isYalidineDeliverySelected(){return !!selectedCarrierKey();}
 function currentDeliveryMethod(){ if(isSpecialDeliverySelected()) return "special"; {const ck=selectedCarrierKey(); if(ck) return ck;}
@@ -2432,7 +2432,7 @@ let productColors=[];
 // ===== الإضافات/الاكسسوارات الاختيارية (تظهر فقط عند اختيار Guepex ou Kazi Tour) =====
 let productAddons=[];
 function newAddonId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
-function addonsEditorVisible(){ return currentDeliveryMethod()==="guepexkazi"; }
+function addonsEditorVisible(){ return ["guepexkazi","transport"].includes(currentDeliveryMethod()); }
 function escAddon(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function renderAddonsEditor(){
   const wrap=document.getElementById("addonsEditorWrap");
@@ -2579,7 +2579,7 @@ window.save=async()=>{
     description:descriptionInput?.value.trim()||"",
     description_fr:descriptionFrInput?.value.trim()||"",
     colors:productColors.slice(),
-     addons:(currentDeliveryMethod()==="guepexkazi")?productAddons.filter(x=>String(x.nameAr||"").trim()).map(x=>({id:String(x.id),nameAr:String(x.nameAr).trim(),nameFr:String(x.nameFr||"").trim(),price:Number(x.price)||0})):[],
+     addons:(["guepexkazi","transport"].includes(currentDeliveryMethod()))?productAddons.filter(x=>String(x.nameAr||"").trim()).map(x=>({id:String(x.id),nameAr:String(x.nameAr).trim(),nameFr:String(x.nameFr||"").trim(),price:Number(x.price)||0})):[],
     sizes:productSizes.slice(),
     shoeSizes:productShoeSizes.slice(),
     deliveryMethod:currentDeliveryMethod(),
@@ -2802,4 +2802,23 @@ function escJs(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&
   if(typeof _u==="function"){
     window.updateDeliveryMethodUI=function(){ _u.apply(this,arguments); try{ renderAddonsEditor(); }catch(e){} };
   }
+})();
+
+// نص توضيحي مختلف لشركة Transport خاص (الخانة الفارغة = اتصال، لا = غير متوفر)
+(function(){
+  const _u2=window.updateDeliveryMethodUI;
+  if(typeof _u2!=="function") return;
+  window.updateDeliveryMethodUI=function(){
+    _u2.apply(this,arguments);
+    try{
+      const box=document.getElementById("deliveryMethodCarrierFields");
+      const hint=box&&box.querySelector("small");
+      if(hint){
+        if(!hint.dataset.orig) hint.dataset.orig=hint.textContent;
+        hint.textContent = currentDeliveryMethod()==="transport"
+          ? "🚐 Transport خاص: السعر يُحدَّد حسب الولاية من جدول «أسعار التوصيل ← Transport خاص». الخانة الفارغة تعني أن الزبون يُتصل به لتحديد السعر."
+          : hint.dataset.orig;
+      }
+    }catch(e){}
+  };
 })();

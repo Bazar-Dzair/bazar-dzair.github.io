@@ -934,7 +934,8 @@ renderAddonsGrid();
 /* ===== شركات توصيل مستقلة: Yalidine / Guepex Delivery / Kazi Tour (سعر لكل ولاية من الـ69) ===== */
 window.BZ_CARRIERS=[
    {key:"yalidine",label:"Yalidine",icon:"🚛",tabId:"shippingTabYalidine",sectionId:"shippingSectionYalidine",bodyId:"shippingRatesBodyYalidine"},
-   {key:"guepexkazi",label:"Guepex Delivery ou Kazi Tour",icon:"🚚",tabId:"shippingTabGuepexKazi",sectionId:"shippingSectionGuepexKazi",bodyId:"shippingRatesBodyGuepexKazi"}
+   {key:"guepexkazi",label:"Guepex Delivery ou Kazi Tour",icon:"🚚",tabId:"shippingTabGuepexKazi",sectionId:"shippingSectionGuepexKazi",bodyId:"shippingRatesBodyGuepexKazi"},
+   {key:"transport",label:"Transport خاص",icon:"🚐",tabId:"shippingTabTransport",sectionId:"shippingSectionTransport",bodyId:"shippingRatesBodyTransport"}
  ];
 (function(){
   const CARRIERS=window.BZ_CARRIERS;
@@ -970,7 +971,7 @@ window.BZ_CARRIERS=[
         sec.className="shipping-rates-section hidden";
         sec.id=c.sectionId;
         sec.innerHTML='<h2 class="shipping-rates-section-title">'+c.icon+' أسعار توصيل '+escapeAttr(c.label)+' <small style="font-weight:600;color:#8b94a1;font-size:11px">(69 ولاية)</small></h2>'
-          +'<p style="margin:0 0 10px;font-size:12px;line-height:1.7;color:#667085;font-weight:600">سعر توصيل '+escapeAttr(c.label)+' لكل ولاية من الـ69 ولاية. الخانة الفارغة = التوصيل غير متوفر في تلك الولاية، و0 = توصيل مجاني.</p>';
+          +'<p style="margin:0 0 10px;font-size:12px;line-height:1.7;color:#667085;font-weight:600">سعر توصيل '+escapeAttr(c.label)+' لكل ولاية من الـ69 ولاية. '+(c.key==="transport"?"الخانة الفارغة = نتصل بالزبون لتحديد سعر التوصيل في تلك الولاية.":"الخانة الفارغة = التوصيل غير متوفر في تلك الولاية، و0 = توصيل مجاني.")+'</p>';
         const body=document.createElement("div");
         body.id=c.bodyId;
         body.className=bodySp?bodySp.className:"";
