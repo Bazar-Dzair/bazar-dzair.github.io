@@ -2431,6 +2431,20 @@ const SHOE_SIZE_PRESETS=["35","36","37","38","39","40","41","42","43","44","45",
 let productColors=[];
 // ===== الإضافات/الاكسسوارات الاختيارية (تظهر فقط عند اختيار Guepex ou Kazi Tour) =====
 let productAddons=[];
+// ===== الضمان والوثائق المطلوبة (لشركة Transport خاص فقط) =====
+let productTransportInfo={ar:"",fr:""};
+function renderTransportInfoEditor(){
+  const wrap=document.getElementById("transportInfoWrap");
+  if(!wrap) return;
+  if(currentDeliveryMethod()!=="transport"){ wrap.style.display="none"; wrap.innerHTML=""; return; }
+  wrap.style.display="block";
+  wrap.innerHTML='<div style="font-weight:800;margin:10px 0 4px">📄 الضمان والوثائق المطلوبة للمنتج</div>'
+    +'<small class="hint" style="display:block;line-height:1.8;margin-bottom:8px">هذا النص يظهر للزبون عند ضغطه على زر «الضمان والوثائق المطلوبة». اكتب كل بند في سطر جديد.</small>'
+    +'<label>بالعربية</label><textarea id="transportInfoAr" rows="5" style="width:100%">'+escAddon(productTransportInfo.ar)+'</textarea>'
+    +'<label style="display:block;margin-top:8px">Français</label><textarea id="transportInfoFr" rows="5" style="width:100%">'+escAddon(productTransportInfo.fr)+'</textarea>';
+  wrap.querySelector("#transportInfoAr").addEventListener("input",e=>{ productTransportInfo.ar=e.target.value; });
+  wrap.querySelector("#transportInfoFr").addEventListener("input",e=>{ productTransportInfo.fr=e.target.value; });
+}
 function newAddonId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
 function addonsEditorVisible(){ return ["guepexkazi","transport"].includes(currentDeliveryMethod()); }
 function escAddon(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -2460,7 +2474,7 @@ function renderAddonsEditor(){
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest&&e.target.closest("button");
-  if(b&&b.textContent.includes("مسح النموذج")){ productAddons=[]; renderAddonsEditor(); }
+  if(b&&b.textContent.includes("مسح النموذج")){ productAddons=[]; renderAddonsEditor(); productTransportInfo={ar:"",fr:""}; renderTransportInfoEditor(); }
 },true);
      // [{name,hexes:[...]}] — hexes قد يحمل لونًا واحدًا أو عدة ألوان مدموجة (كحذاء أبيض×أحمر×أزرق)
 let pendingColorHexes=[]; // الألوان المُضافة للخيار الحالي، قبل تأكيده باسم
@@ -2579,6 +2593,7 @@ window.save=async()=>{
     description:descriptionInput?.value.trim()||"",
     description_fr:descriptionFrInput?.value.trim()||"",
     colors:productColors.slice(),
+     transportInfo:(currentDeliveryMethod()==="transport")?{ar:String(productTransportInfo.ar||"").trim(),fr:String(productTransportInfo.fr||"").trim()}:{ar:"",fr:""},
      addons:(["guepexkazi","transport"].includes(currentDeliveryMethod()))?productAddons.filter(x=>String(x.nameAr||"").trim()).map(x=>({id:String(x.id),nameAr:String(x.nameAr).trim(),nameFr:String(x.nameFr||"").trim(),price:Number(x.price)||0})):[],
     sizes:productSizes.slice(),
     shoeSizes:productShoeSizes.slice(),
@@ -2683,7 +2698,9 @@ window.editProduct=id=>{
  descriptionInput.value=p.description||"";
  if(descriptionFrInput)descriptionFrInput.value=p.description_fr||"";
  // متوافق مع المنتجات القديمة (حقل hex بلون وحيد) والجديدة (حقل hexes بعدة ألوان مدموجة).
- productAddons=Array.isArray(p.addons)?p.addons.filter(x=>x&&x.nameAr).map(x=>({id:String(x.id||newAddonId()),nameAr:String(x.nameAr),nameFr:String(x.nameFr||""),price:Number(x.price)||0})):[];
+ productTransportInfo={ar:String((p.transportInfo&&p.transportInfo.ar)||""),fr:String((p.transportInfo&&p.transportInfo.fr)||"")};
+  setTimeout(renderTransportInfoEditor,0);
+  productAddons=Array.isArray(p.addons)?p.addons.filter(x=>x&&x.nameAr).map(x=>({id:String(x.id||newAddonId()),nameAr:String(x.nameAr),nameFr:String(x.nameFr||""),price:Number(x.price)||0})):[];
   setTimeout(renderAddonsEditor,0);
   productColors=Array.isArray(p.colors)?p.colors.filter(c=>c&&c.name).map(c=>({name:String(c.name),hexes:Array.isArray(c.hexes)?c.hexes.filter(Boolean).map(String):(c.hex?[String(c.hex)]:[])})):[];
  productSizes=Array.isArray(p.sizes)?p.sizes.filter(Boolean).map(String):[];
@@ -2821,4 +2838,12 @@ function escJs(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&
       }
     }catch(e){}
   };
+})();
+
+// إظهار محرر الضمان والوثائق عند اختيار Transport خاص
+(function(){
+  const _u3=window.updateDeliveryMethodUI;
+  if(typeof _u3==="function"){
+    window.updateDeliveryMethodUI=function(){ _u3.apply(this,arguments); try{ renderTransportInfoEditor(); }catch(e){} };
+  }
 })();
