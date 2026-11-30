@@ -229,17 +229,19 @@ const deliveryMethodSpecialRadio=document.getElementById("deliveryMethodSpecial"
 const deliveryMethodHomeFields=document.getElementById("deliveryMethodHomeFields");
 const deliveryMethodOfficeFields=document.getElementById("deliveryMethodOfficeFields");
 const deliveryMethodSpecialFields=document.getElementById("deliveryMethodSpecialFields");
-window.updateDeliveryMethodUI=function(){ const isSpecial=isSpecialDeliverySelected(); const isYal=isYalidineDeliverySelected(); const isOffice=!!(deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked); if(deliveryMethodHomeFields) deliveryMethodHomeFields.style.display=(!isOffice&&!isSpecial&&!isYal)?"block":"none"; const yalF=document.getElementById("deliveryMethodYalidineFields"); if(yalF) yalF.style.display=isYal?"block":"none";
+window.updateDeliveryMethodUI=function(){ const isSpecial=isSpecialDeliverySelected(); const isYal=isYalidineDeliverySelected(); const isOffice=!!(deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked); if(deliveryMethodHomeFields) deliveryMethodHomeFields.style.display=(!isOffice&&!isSpecial&&!isYal)?"block":"none"; const yalF=document.getElementById("deliveryMethodCarrierFields"); if(yalF) yalF.style.display=isYal?"block":"none";
   if(deliveryMethodOfficeFields) deliveryMethodOfficeFields.style.display=isOffice?"block":"none";
   if(deliveryMethodSpecialFields) deliveryMethodSpecialFields.style.display=isSpecial?"block":"none";
 };
 // «أسعار خاصة»: خيار مستقل — سعر التوصيل من جدول «أسعار التوصيل ← أسعار خاصة» (69 ولاية). يُحفظ deliveryMethod="special" فقط.
 function isSpecialDeliverySelected(){return !!(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked);}
-function isYalidineDeliverySelected(){const r=document.getElementById("deliveryMethodYalidine");return !!(r&&r.checked);}
-function currentDeliveryMethod(){ if(isSpecialDeliverySelected()) return "special"; if(isYalidineDeliverySelected()) return "yalidine";
+const BZ_CARRIER_KEYS=["yalidine","guepex","kazi"];
+function selectedCarrierKey(){const r=document.querySelector('input[name="deliveryMethod"]:checked');return r&&BZ_CARRIER_KEYS.includes(r.value)?r.value:null;}
+function isYalidineDeliverySelected(){return !!selectedCarrierKey();}
+function currentDeliveryMethod(){ if(isSpecialDeliverySelected()) return "special"; {const ck=selectedCarrierKey(); if(ck) return ck;}
   return (deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked)?"office":"home";
 }
-function setDeliveryMethod(method){ const isSpecial=method==="special"; const isOffice=method==="office"; const isYal=method==="yalidine"; if(deliveryMethodHomeRadio) deliveryMethodHomeRadio.checked=!isOffice&&!isSpecial&&!isYal; const yalRadio=document.getElementById("deliveryMethodYalidine"); if(yalRadio) yalRadio.checked=isYal;
+function setDeliveryMethod(method){ const isSpecial=method==="special"; const isOffice=method==="office"; const isYal=BZ_CARRIER_KEYS.includes(method); if(deliveryMethodHomeRadio) deliveryMethodHomeRadio.checked=!isOffice&&!isSpecial&&!isYal; document.querySelectorAll('input[name="deliveryMethod"]').forEach(r=>{ if(BZ_CARRIER_KEYS.includes(r.value)) r.checked=(r.value===method); });
   if(deliveryMethodOfficeRadio) deliveryMethodOfficeRadio.checked=isOffice;
   if(deliveryMethodSpecialRadio) deliveryMethodSpecialRadio.checked=isSpecial;
   window.updateDeliveryMethodUI();
