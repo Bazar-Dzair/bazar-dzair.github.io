@@ -613,6 +613,7 @@ function bazarDebugBanner(){
 }
 function render(p){product=p;
 try{selectedAddonIds=[];renderAddonsBox();}catch(_e){}
+try{renderTransportInfoButton();}catch(_e){}
 try{syncSpecialWilayaOptions();}catch(_e){}
 setTimeout(bazarDebugBanner,0);
 // tp: الاسم والوصف المعروضان للزبون حسب اللغة الحالية (name_fr/description_fr إن توفرا).
@@ -1002,6 +1003,58 @@ window.backToProduct=()=>{
 let selectedDeliveryType=null;
 // ===== إضافات/اكسسوارات اختيارية (لمنتجات Guepex ou Kazi Tour فقط) =====
 let selectedAddonIds=[];
+// ===== زر الضمان والوثائق المطلوبة (لشركة Transport خاص) =====
+function transportInfoFor(){
+  const ti=product&&product.transportInfo;
+  if(!ti) return null;
+  const ar=String(ti.ar||"").trim(), fr=String(ti.fr||"").trim();
+  return (ar||fr)?{ar,fr}:null;
+}
+function renderTransportInfoButton(){
+  const wrap=document.getElementById("deliveryTypeWrap");
+  if(!wrap) return;
+  let btn=document.getElementById("transportInfoBtn");
+  const info=(product&&product.deliveryMethod==="transport")?transportInfoFor():null;
+  if(!info){
+    if(btn) btn.remove();
+    const m=document.getElementById("transportInfoModal"); if(m) m.remove();
+    return;
+  }
+  const fr=!!(window.BazarI18n&&BazarI18n.getLang&&BazarI18n.getLang()==="fr");
+  if(!btn){
+    btn=document.createElement("button");
+    btn.type="button";
+    btn.id="transportInfoBtn";
+    btn.style.cssText="width:100%;margin:10px 0;padding:12px;border:2px solid #0f766e;background:#f0fdfa;color:#0f766e;border-radius:12px;font-weight:800;cursor:pointer";
+    const ref=document.getElementById("addonsBox")||wrap;
+    ref.parentNode.insertBefore(btn, ref.nextSibling);
+    btn.onclick=()=>openTransportInfo();
+  }
+  btn.textContent=fr?"📄 Garantie et documents requis":"📄 الضمان والوثائق المطلوبة";
+}
+function openTransportInfo(){
+  const info=transportInfoFor();
+  if(!info) return;
+  const fr=!!(window.BazarI18n&&BazarI18n.getLang&&BazarI18n.getLang()==="fr");
+  const text=(fr&&info.fr)?info.fr:(info.ar||info.fr);
+  let m=document.getElementById("transportInfoModal");
+  if(!m){
+    m=document.createElement("div");
+    m.id="transportInfoModal";
+    m.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px";
+    m.innerHTML='<div id="tiBox" style="background:#fff;max-width:520px;width:100%;max-height:85vh;overflow:auto;border-radius:16px;padding:18px">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px">'
+      +'<b id="tiTitle" style="font-size:16px"></b>'
+      +'<button type="button" id="tiClose" style="border:0;background:#f1f5f9;border-radius:8px;padding:6px 10px;cursor:pointer">✕</button></div>'
+      +'<div id="tiBody" style="line-height:1.9;font-size:14px;white-space:pre-line"></div></div>';
+    m.addEventListener("click",e=>{ if(e.target===m||e.target.id==="tiClose") m.remove(); });
+    document.body.appendChild(m);
+  }
+  const box=m.querySelector("#tiBox");
+  box.setAttribute("dir", fr?"ltr":"rtl");
+  m.querySelector("#tiTitle").textContent=fr?"Garantie et documents requis":"الضمان والوثائق المطلوبة";
+  m.querySelector("#tiBody").textContent=text;
+}
 function productAddonList(){ return product && ["guepexkazi","transport"].includes(product.deliveryMethod) && Array.isArray(product.addons) ? product.addons.filter(a=>a&&a.id&&Number(a.price)>=0) : []; }
 function addonsTotal(){ return productAddonList().filter(a=>selectedAddonIds.includes(a.id)).reduce((s,a)=>s+Number(a.price||0),0); }
 function renderAddonsBox(){
