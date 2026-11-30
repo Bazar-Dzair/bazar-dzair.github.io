@@ -628,6 +628,12 @@ window.saveShippingRates=async function(){
         special:special===""?"":Number(special)
       };
     });
+    // Yalidine: سعر توصيل مستقل لكل ولاية من الـ69 (فارغ = غير متوفر، 0 = مجاني)
+    document.querySelectorAll('#shippingRatesBodyYalidine .shipping-rate-row').forEach(row=>{
+      const code=row.dataset.code;
+      const v=row.querySelector('[data-field="yalidine"]').value;
+      rates[code]={...(rates[code]||{}),yalidine:v===""?"":Number(v)};
+    });
     const payload={rates,prices,updatedAt:window.bazarServerTimestamp()};
     await window.bazarSetDoc(window.bazarDoc(window.bazarDb,"settings","shipping"),payload,{merge:true});
     // تحقّق فعلي: نعيد قراءة الوثيقة من القاعدة للتأكد أن التغييرات وصلت فعلاً وليست محجوبة بصمت.
@@ -922,3 +928,75 @@ function gscDownloadFile(){
 // ثم يُشغَّل الحدث عند التأكد من تسجيل الدخول لقراءة المصدر الحقيقي.
 localAddons=Object.assign(addonDefaults(),readLocalCache());
 renderAddonsGrid();
+
+/* ===== Yalidine: أسعار توصيل مستقلة لـ69 ولاية (تُحقن داخل صفحة أسعار التوصيل) ===== */
+(function(){
+  function yalidineRowHtml(name,code,val){
+    return '<div class="shipping-rate-row cols-special" data-name="'+escapeAttr(name)+'" data-code="'+code+'">'
+      + '<div class="src-cell src-num">'+code+'</div>'
+      + '<div class="src-cell src-name">'+escapeAttr(name)+'</div>'
+      + '<div class="src-cell"><input type="number" min="0" step="50" data-field="yalidine" data-code="'+code+'" value="'+escapeAttr(val)+'" placeholder="دج"></div>'
+      + '</div>';
+  }
+
+  function ensureYalidineUi(){
+    const sp=document.getElementById("shippingTabSpecial");
+    const ss=document.getElementById("shippingSectionSpecial");
+    if(!sp||!ss||document.getElementById("shippingTabYalidine")) return;
+
+    const tab=sp.cloneNode(true);
+    tab.id="shippingTabYalidine";
+    tab.onclick=function(){ window.switchShippingTab("yalidine"); };
+    const left=tab.querySelector(".st-left");
+    if(left) left.innerHTML='<span class="st-icon">🚛</span> Yalidine';
+    sp.parentNode.insertBefore(tab, sp.nextSibling);
+
+    const bodySp=document.getElementById("shippingRatesBodySpecial");
+    const sec=document.createElement("div");
+    sec.className="shipping-rates-section hidden";
+    sec.id="shippingSectionYalidine";
+    sec.innerHTML='<h2 class="shipping-rates-section-title">🚛 أسعار توصيل Yalidine <small style="font-weight:600;color:#8b94a1;font-size:11px">(69 ولاية)</small></h2>'
+      + '<p style="margin:0 0 10px;font-size:12px;line-height:1.7;color:#667085;font-weight:600">سعر توصيل Yalidine لكل ولاية من الـ69 ولاية. الخانة الفارغة = التوصيل غير متوفر في تلك الولاية، و0 = توصيل مجاني.</p>';
+    const body=document.createElement("div");
+    body.id="shippingRatesBodyYalidine";
+    body.className=bodySp?bodySp.className:"";
+    sec.appendChild(body);
+    ss.parentNode.insertBefore(sec, ss.nextSibling);
+  }
+
+  // تُقرأ القيم مباشرة من Firestore حتى لا تضيع أي ولاية من الـ69 أثناء التحميل
+  window.renderYalidineTable=async function(){
+    const box=document.getElementById("shippingRatesBodyYalidine");
+    if(!box) return;
+    box.innerHTML='<div class="empty-card">⏳ جاري تحميل أسعار Yalidine...</div>';
+    try{
+      const remote=await getRemoteSetting("shipping");
+      const rates=(remote&&remote.rates)||{};
+      box.innerHTML=specialWilayas.map((name,i)=>{
+        const code=shippingRateCode(i);
+        const v=(rates[code]&&rates[code].yalidine!==undefined)?rates[code].yalidine:"";
+        return yalidineRowHtml(name,code,v);
+      }).join("");
+    }catch(e){
+      box.innerHTML='<div class="empty-card">❌ تعذر قراءة أسعار Yalidine من Firestore.</div>';
+    }
+  };
+
+  // ربط التبويب مع منطق التبديل الموجود أصلًا
+  const origSwitch=window.switchShippingTab;
+  window.switchShippingTab=function(tab){
+    origSwitch(tab);
+    const t=document.getElementById("shippingTabYalidine");
+    const s=document.getElementById("shippingSectionYalidine");
+    if(t) t.classList.toggle("active", tab==="yalidine");
+    if(s) s.classList.toggle("hidden", tab!=="yalidine");
+    if(tab==="yalidine") window.renderYalidineTable();
+  };
+
+  // عند كل رسم لجدول أسعار التوصيل: أضف التبويب والقسم إن لم يوجدا
+  const origRender=renderShippingRatesTable;
+  renderShippingRatesTable=function(){
+    origRender();
+    ensureYalidineUi();
+  };
+})();
