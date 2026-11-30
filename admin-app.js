@@ -229,7 +229,7 @@ const deliveryMethodSpecialRadio=document.getElementById("deliveryMethodSpecial"
 const deliveryMethodHomeFields=document.getElementById("deliveryMethodHomeFields");
 const deliveryMethodOfficeFields=document.getElementById("deliveryMethodOfficeFields");
 const deliveryMethodSpecialFields=document.getElementById("deliveryMethodSpecialFields");
-window.updateDeliveryMethodUI=function(){ const isSpecial=isSpecialDeliverySelected(); const isYal=isYalidineDeliverySelected(); const isOffice=!!(deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked); if(deliveryMethodHomeFields) deliveryMethodHomeFields.style.display=(!isOffice&&!isSpecial&&!isYal)?"block":"none"; const yalF=document.getElementById("deliveryMethodYalidineFields"); if(yalF) yalF.style.display=isYal?"block":"none"; if(isYal&&window.renderYalidinePreview) window.renderYalidinePreview();
+window.updateDeliveryMethodUI=function(){ const isSpecial=isSpecialDeliverySelected(); const isYal=isYalidineDeliverySelected(); const isOffice=!!(deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked); if(deliveryMethodHomeFields) deliveryMethodHomeFields.style.display=(!isOffice&&!isSpecial&&!isYal)?"block":"none"; const yalF=document.getElementById("deliveryMethodYalidineFields"); if(yalF) yalF.style.display=isYal?"block":"none";
   if(deliveryMethodOfficeFields) deliveryMethodOfficeFields.style.display=isOffice?"block":"none";
   if(deliveryMethodSpecialFields) deliveryMethodSpecialFields.style.display=isSpecial?"block":"none";
 };
