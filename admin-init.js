@@ -999,4 +999,34 @@ renderAddonsGrid();
     origRender();
     ensureYalidineUi();
   };
+
+  // معاينة أسعار Yalidine داخل نموذج إنشاء المنتج عند اختيار «Yalidine» (تُقرأ من جدول أسعار التوصيل)
+  window.renderYalidinePreview=async function(){
+    const box=document.getElementById("deliveryMethodYalidineFields");
+    if(!box) return;
+    let list=box.querySelector(".yal-preview");
+    if(!list){
+      list=document.createElement("div");
+      list.className="yal-preview";
+      list.style.cssText="margin-top:8px;max-height:260px;overflow:auto;border:1px solid #e5e7eb;border-radius:10px;padding:8px;font-size:13px";
+      box.appendChild(list);
+    }
+    list.innerHTML='<div class="empty-card">⏳ جاري تحميل أسعار Yalidine...</div>';
+    try{
+      const remote=await getRemoteSetting("shipping");
+      const rates=(remote&&remote.rates)||{};
+      const rows=specialWilayas.map((name,i)=>{
+        const code=shippingRateCode(i);
+        const v=rates[code]?rates[code].yalidine:undefined;
+        let txt;
+        if(v===undefined||v===null||v==="") txt="غير متوفر";
+        else if(Number(v)===0) txt="مجاني";
+        else txt=Number(v).toLocaleString("en-US")+" دج";
+        return '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #f1f5f9"><span>'+code+' - '+escapeAttr(name)+'</span><b>'+txt+'</b></div>';
+      }).join("");
+      list.innerHTML='<div style="font-weight:700;margin-bottom:6px">🚛 أسعار توصيل Yalidine (من جدول أسعار التوصيل)</div>'+rows;
+    }catch(e){
+      list.innerHTML='<div class="empty-card">❌ تعذر قراءة أسعار Yalidine من Firestore.</div>';
+    }
+  };
 })();
