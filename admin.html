@@ -152,7 +152,7 @@
 <div class="delivery-method-toggle">
 <label class="delivery-method-opt"><input checked="" id="deliveryMethodHome" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="home"/><span>🏠 توصيل باب دار</span></label>
 <label class="delivery-method-opt"><input id="deliveryMethodOffice" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="office"/><span>🏤 توصيل للمكتب</span></label>
-<label class="delivery-method-opt"><input id="deliveryMethodSpecial" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="special"/><span>🏷️ أسعار خاصة</span></label>
+<label class="delivery-method-opt"><input id="deliveryMethodSpecial" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="special"/><span>🏷️ أسعار خاصة</span></label><label class="delivery-method-opt"><input id="deliveryMethodYalidine" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="yalidine"/><span><img src="yalidine-logo.png" alt="Yalidine" style="height:18px;vertical-align:middle;margin-left:4px"> Yalidine</span></label>
 </div>
 <div id="deliveryMethodHomeFields" style="margin-top:12px">
 <label>شركات التوصيل — باب الدار</label>
@@ -164,7 +164,7 @@
 <div id="deliveryMethodSpecialFields" style="margin-top:12px;display:none">
 <small class="hint" style="display:block;line-height:1.8">🏷️ سعر التوصيل لهذا المنتج يؤخذ تلقائيًا من جدول «أسعار التوصيل ← 🏷️ أسعار خاصة» (69 ولاية) حسب ولاية الزبون. الولاية التي سعرها فارغ لا يتوفر فيها التوصيل، و0 = مجاني.</small>
 </div>
-<div id="deliveryMethodOfficeFields" style="margin-top:12px;display:none">
+<div id="deliveryMethodYalidineFields" style="margin-top:12px;display:none"><small class="hint" style="display:block;line-height:1.8">🚚 سعر توصيل Yalidine لهذا المنتج يؤخذ تلقائيًا من جدول «أسعار التوصيل ← 🚛 Yalidine» (69 ولاية) حسب ولاية الزبون. الخانة الفارغة = غير متوفر، و0 = مجاني.</small></div><div id="deliveryMethodOfficeFields" style="margin-top:12px;display:none">
 <label>شركات التوصيل — المكتب</label>
 <div class="multi-select empty" data-value="" id="shippingOfficeSelect">
 <button class="multi-select-btn" onclick="toggleMultiSelect(this)" type="button">اختر شركة</button>
@@ -430,8 +430,8 @@
 <div class="modal hidden" id="settingsModal"><div class="modal-card"><button class="modal-close" onclick="closeSetting()">×</button><div class="modal-icon" id="settingModalIcon">⚙</div><h2 id="settingModalTitle">الإعداد</h2><p class="modal-desc" id="settingModalDesc"></p><div id="settingModalBody"></div><div class="modal-actions"><button class="green" onclick="saveSetting()">💾 حفظ الإعدادات</button><button class="gray" onclick="closeSetting()">إلغاء</button></div></div></div>
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
-<script src="admin-init.js?v=ac378c89"></script>
-<script src="admin-app.js?v=43a90696" type="module"></script>
+<script src="admin-init.js?v=yalidine1"></script>
+<script src="admin-app.js?v=yalidine2" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
