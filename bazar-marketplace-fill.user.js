@@ -1,20 +1,24 @@
 // ==UserScript==
 // @name         Bazar Dzair - تعبئة Marketplace
 // @namespace    bazar-dzair
-// @version      2.1
-// @description  يملأ العنوان والسعر والوصف في Marketplace ويوفّر زر حفظ الصور للرفع اليدوي (يحتاج سكربت الصور المساعد)
+// @version      2.2
+// @description  يملأ العنوان والسعر والوصف في Marketplace ويوفّر زر حفظ الصور للرفع اليدوي (سكربت واحد، بدون رفع تلقائي)
 // @match        https://*.facebook.com/*
 // @match        https://bazar-dzair.github.io/*
 // @run-at       document-start
-// @grant        none
+// @grant        GM_xmlhttpRequest
+// @connect      res.cloudinary.com
+// @updateURL    https://bazar-dzair.github.io/bazar-marketplace-fill.user.js
+// @downloadURL  https://bazar-dzair.github.io/bazar-marketplace-fill.user.js
 // ==/UserScript==
 (function () {
   "use strict";
-  var KEY = "bdmp_data", IMG = "bdmp_imgs", FILLED = "bdmp_filled", VER = "2.1";
+  var KEY = "bdmp_data", FILLED = "bdmp_filled", VER = "2.2";
 
   // علامة تخبر لوحة التحكم أن السكربت مثبّت (لا يفعل شيئًا آخر هناك)
   if (location.hostname.indexOf("facebook.com") === -1) {
-    try { document.documentElement.setAttribute("data-bdmp", VER); } catch (e) {}
+    var mark = function () { try { document.documentElement.setAttribute("data-bdmp", VER); return true; } catch (e) { return false; } };
+    if (!mark()) document.addEventListener("DOMContentLoaded", mark);
     return;
   }
 
@@ -22,7 +26,7 @@
   function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
-  function clearAll() { lsDel(KEY); lsDel(IMG); }
+  function clearAll() { lsDel(KEY); }
   function load() {
     try {
       var raw = ls(KEY);
@@ -39,7 +43,7 @@
     var m = location.hash.match(/bdmp=([^&]+)/);
     if (m) {
       var json = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));
-      lsDel(IMG); lsDel(FILLED);
+      lsDel(FILLED);
       lsSet(KEY, JSON.stringify({ t: Date.now(), d: JSON.parse(json) }));
       history.replaceState(null, "", location.pathname + location.search);
     }
@@ -134,32 +138,45 @@
     });
   }
 
-  /* ---------- الصور ---------- */
-  function readImages() {
-    try {
-      var o = JSON.parse(ls(IMG) || "null");
-      if (o && o.t === curT) return o;
-    } catch (e) {}
-    return null;
-  }
-  function toFile(x) {
-    var bin = atob(x.data.split(",")[1]);
-    var u = new Uint8Array(bin.length);
-    for (var j = 0; j < bin.length; j++) u[j] = bin.charCodeAt(j);
-    return new File([u], x.name, { type: x.type || "image/jpeg" });
-  }
-  function saveImages() {
-    var o = readImages();
-    if (!o) { say("الصور لم تصل بعد من السكربت المساعد… انتظر ثوانٍ ثم اضغط مجددًا.", [["💾 حفظ الصور في الهاتف", saveImages]]); return; }
-    if (o.error || !o.files || !o.files.length) { say("تعذر تحميل الصور. أعد المحاولة من لوحة التحكم (زر «نشر»).", []); return; }
-    o.files.forEach(function (x, i) {
-      setTimeout(function () {
-        var f = toFile(x), a = document.createElement("a");
-        a.href = URL.createObjectURL(f); a.download = x.name; document.body.appendChild(a); a.click(); a.remove();
-      }, i * 700);
+  /* ---------- الصور (حفظ يدوي عند الطلب فقط — لا تدخّل في نافذة اختيار الملفات) ---------- */
+  function gmBlob(url) {
+    return new Promise(function (res, rej) {
+      GM_xmlhttpRequest({
+        method: "GET", url: url, responseType: "blob", timeout: 25000,
+        onload: function (r) { r.status >= 200 && r.status < 300 && r.response ? res(r.response) : rej(new Error("HTTP " + r.status)); },
+        onerror: function () { rej(new Error("network")); },
+        ontimeout: function () { rej(new Error("timeout")); }
+      });
     });
-    say("تم حفظ " + o.files.length + " صورة في التنزيلات. اضغط «إضافة صور» في فيسبوك واختَرها يدويًا.", []);
-    hideLater(12000);
+  }
+  function saveBlob(blob, name) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 20000);
+  }
+  var saving = false;
+  function saveImages() {
+    if (saving) return;
+    var d = load();
+    var urls = d && d.images ? d.images.slice(0, 10) : [];
+    if (!urls.length) { say("لا توجد صور لهذا المنتج. ارجع للوحة التحكم واضغط «نشر» مرة أخرى.", []); return; }
+    saving = true;
+    var ok = 0, i = 0;
+    (function next() {
+      if (i >= urls.length) {
+        saving = false;
+        say(ok ? "تم حفظ " + ok + " صورة في التنزيلات ✅ اضغط «إضافة صور» في فيسبوك واختَرها يدويًا." : "تعذر حفظ الصور. تحقق من الاتصال وأعد المحاولة.",
+            ok ? [] : [["💾 إعادة المحاولة", saveImages]]);
+        hideLater(15000);
+        return;
+      }
+      say("جارٍ حفظ الصور… " + (i + 1) + " / " + urls.length, []);
+      var n = i++;
+      gmBlob(urls[n]).then(function (blob) { saveBlob(blob, "bazar-" + (n + 1) + ".jpg"); ok++; })
+        .catch(function () {})
+        .then(function () { setTimeout(next, 600); });
+    })();
   }
 
   /* ---------- التعبئة ---------- */
