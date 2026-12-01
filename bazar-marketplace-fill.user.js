@@ -1,19 +1,18 @@
 // ==UserScript==
 // @name         Bazar Dzair - تعبئة Marketplace
 // @namespace    bazar-dzair
-// @version      2.2
-// @description  يملأ العنوان والسعر والوصف في Marketplace ويوفّر زر حفظ الصور للرفع اليدوي (سكربت واحد، بدون رفع تلقائي)
+// @version      2.3
+// @description  يملأ العنوان والسعر والوصف فقط في Marketplace. الصور تُضاف يدويًا (لا رفع تلقائي).
 // @match        https://*.facebook.com/*
 // @match        https://bazar-dzair.github.io/*
 // @run-at       document-start
-// @grant        GM_xmlhttpRequest
-// @connect      res.cloudinary.com
+// @grant        none
 // @updateURL    https://bazar-dzair.github.io/bazar-marketplace-fill.user.js
 // @downloadURL  https://bazar-dzair.github.io/bazar-marketplace-fill.user.js
 // ==/UserScript==
 (function () {
   "use strict";
-  var KEY = "bdmp_data", FILLED = "bdmp_filled", VER = "2.2";
+  var KEY = "bdmp2_data", FILLED = "bdmp2_filled", VER = "2.3";
 
   // علامة تخبر لوحة التحكم أن السكربت مثبّت (لا يفعل شيئًا آخر هناك)
   if (location.hostname.indexOf("facebook.com") === -1) {
@@ -40,7 +39,7 @@
 
   // استلام البيانات من رابط لوحة التحكم
   try {
-    var m = location.hash.match(/bdmp=([^&]+)/);
+    var m = location.hash.match(/bdmp2=([^&]+)/);
     if (m) {
       var json = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));
       lsDel(FILLED);
@@ -138,50 +137,9 @@
     });
   }
 
-  /* ---------- الصور (حفظ يدوي عند الطلب فقط — لا تدخّل في نافذة اختيار الملفات) ---------- */
-  function gmBlob(url) {
-    return new Promise(function (res, rej) {
-      GM_xmlhttpRequest({
-        method: "GET", url: url, responseType: "blob", timeout: 25000,
-        onload: function (r) { r.status >= 200 && r.status < 300 && r.response ? res(r.response) : rej(new Error("HTTP " + r.status)); },
-        onerror: function () { rej(new Error("network")); },
-        ontimeout: function () { rej(new Error("timeout")); }
-      });
-    });
-  }
-  function saveBlob(blob, name) {
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = name;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 20000);
-  }
-  var saving = false;
-  function saveImages() {
-    if (saving) return;
-    var d = load();
-    var urls = d && d.images ? d.images.slice(0, 10) : [];
-    if (!urls.length) { say("لا توجد صور لهذا المنتج. ارجع للوحة التحكم واضغط «نشر» مرة أخرى.", []); return; }
-    saving = true;
-    var ok = 0, i = 0;
-    (function next() {
-      if (i >= urls.length) {
-        saving = false;
-        say(ok ? "تم حفظ " + ok + " صورة في التنزيلات ✅ اضغط «إضافة صور» في فيسبوك واختَرها يدويًا." : "تعذر حفظ الصور. تحقق من الاتصال وأعد المحاولة.",
-            ok ? [] : [["💾 إعادة المحاولة", saveImages]]);
-        hideLater(15000);
-        return;
-      }
-      say("جارٍ حفظ الصور… " + (i + 1) + " / " + urls.length, []);
-      var n = i++;
-      gmBlob(urls[n]).then(function (blob) { saveBlob(blob, "bazar-" + (n + 1) + ".jpg"); ok++; })
-        .catch(function () {})
-        .then(function () { setTimeout(next, 600); });
-    })();
-  }
-
   /* ---------- التعبئة ---------- */
   var ok = { title: false, price: false, description: false };
-  var started = Date.now(), notified = false, photoOffered = false, noData = false, finished = false;
+  var started = Date.now(), notified = false, noData = false, finished = false;
   var timer = setInterval(function () {
     var age = Date.now() - started;
     if (age > 120000) { clearInterval(timer); return; }
@@ -192,7 +150,6 @@
       if (!noData && !finished && age > 8000) { noData = true; say("لم تصل بيانات المنتج. ارجع للوحة التحكم واضغط «نشر» مرة أخرى.", []); }
       return;
     }
-    var hasImgs = d.images && d.images.length;
 
     if (ls(FILLED) !== String(curT)) {
       used = [];
@@ -229,10 +186,11 @@
       }
     }
 
-    if (ls(FILLED) === String(curT) && !photoOffered) {
-      photoOffered = true;
-      if (hasImgs) { say("تمت تعبئة الحقول ✅ لإضافة الصور احفظها ثم أضفها يدويًا، واختر الفئة وانشر.", [["💾 حفظ الصور في الهاتف", saveImages]]); hideLater(40000); }
-      else { say("تمت تعبئة الحقول ✅ أضف الصورة ثم انشر."); hideLater(10000); finished = true; clearAll(); }
+    if (ls(FILLED) === String(curT) && !finished) {
+      finished = true;
+      say("تمت تعبئة العنوان والسعر والوصف ✅ أضف الصور يدويًا، ثم اختر الفئة وانشر.");
+      hideLater(10000);
+      clearAll();
     }
   }, 800);
 })();
