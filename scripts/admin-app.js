@@ -2452,14 +2452,43 @@ window.bdMpOpen=function(d){
     }
   },1500);
 };
+// لوحة مساعدة بدون أي إضافة: أزرار نسخ العنوان والسعر والوصف ثم فتح Marketplace
+window.bdMpAssist=function(d){
+  const old=document.getElementById("bdMpAssist");if(old)old.remove();
+  const copy=async text=>{
+    try{await navigator.clipboard.writeText(text);return true;}catch(e){}
+    try{const ta=document.createElement("textarea");ta.value=text;ta.style.cssText="position:fixed;opacity:0;top:0;left:0";document.body.appendChild(ta);ta.focus();ta.select();const ok=document.execCommand("copy");ta.remove();return ok;}catch(e){return false;}
+  };
+  const box=document.createElement("div");
+  box.id="bdMpAssist";
+  box.setAttribute("dir","rtl");
+  box.style.cssText="position:fixed;z-index:2147483000;left:0;right:0;bottom:0;background:#fff;color:#111;border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));font:15px/1.6 sans-serif;max-height:85vh;overflow:auto";
+  const btn="border:0;border-radius:10px;padding:10px 14px;font:bold 14px sans-serif;cursor:pointer;";
+  const rows=[["العنوان",d.title||""],["السعر","0"],["الوصف",d.description||""]];
+  box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>تجهيز إعلان Marketplace</b><button type="button" data-x style="'+btn+'background:#eee">✕</button></div>'+
+    '<p style="margin:0 0 10px;color:#555;font-size:13px">1) افتح Marketplace. 2) انسخ كل حقل من هنا والصقه في مكانه. 3) أضف الصور واختر الباقي ثم انشر.</p>'+
+    '<button type="button" data-go style="'+btn+'background:#1877f2;color:#fff;width:100%;margin-bottom:12px">🚀 فتح Marketplace</button>'+
+    rows.map((r,k)=>'<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span>'+r[0]+'</span><button type="button" data-c="'+k+'" style="'+btn+'background:#e7f0ff;color:#1558c0">نسخ</button></div><div data-v="'+k+'" style="background:#f3f4f6;border-radius:8px;padding:8px;max-height:'+(k===2?'110px':'60px')+';overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:13px"></div></div>').join("");
+  rows.forEach((r,k)=>{box.querySelector('[data-v="'+k+'"]').textContent=r[1];});
+  box.addEventListener("click",async e=>{
+    if(e.target.closest("[data-x]")){box.remove();return;}
+    if(e.target.closest("[data-go]")){window.open("https://www.facebook.com/marketplace/create/item/","_blank","noopener");return;}
+    const c=e.target.closest("[data-c]");
+    if(c){const ok=await copy(rows[+c.dataset.c][1]);c.textContent=ok?"✓ تم النسخ":"تعذر النسخ";setTimeout(()=>{c.textContent="نسخ";},1800);}
+  });
+  document.body.appendChild(box);
+};
 window.publishToMarketplace=function(id){
   const p=products.find(x=>x.id===id);
   if(!p){show("تعذر العثور على المنتج","err");return;}
   const mpVer=parseFloat(document.documentElement.getAttribute("data-bdmp")||"0");
+  const data=bdMpBuild(p);
   if(mpVer<4){
-    show(mpVer?"سكربت Tampermonkey قديم ("+mpVer+"). احذف القديم وثبّت الإصدار 4.0. تم نسخ البيانات: الصقها في الصندوق الذي يظهر في فيسبوك":"لم يُكتشف سكربت التعبئة (v4.0) في هذه الصفحة. تم نسخ البيانات: الصقها في الصندوق الذي يظهر في فيسبوك. افتح اللوحة من متصفح Firefox (وليس من التطبيق) ليعمل السكربت","err");
+    // لا يوجد سكربت تعبئة حديث: لوحة النسخ تعمل بدون أي إضافة
+    window.bdMpAssist(data);
+    return;
   }
-  window.bdMpOpen(bdMpBuild(p));
+  window.bdMpOpen(data);
 };
 window.prepareMarketplaceListing=function(id,openSetup){
   const p=products.find(x=>x.id===id);
