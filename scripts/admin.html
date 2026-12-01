@@ -22,7 +22,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="admin-style.css?v=a1793e6d" rel="stylesheet"/>
+<link href="admin-style.css?v=70457f18" rel="stylesheet"/>
 <style>/* أيقونات SVG للتصميم الجديد */.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}.nav-item .i,.logout-side .i,.store-mini .i{width:19px;height:19px}.nav-item,.logout-side,.store-mini{display:flex;align-items:center;gap:10px}.dash-stat-icon,.dash-hero-metric-ic,.dash-quick button span{display:inline-flex;align-items:center;justify-content:center}.dash-stat-icon .i{width:20px;height:20px}.dash-hero-metric .dash-hero-metric-ic{display:grid;place-items:center}.dash-hero-metric-ic .i{width:22px;height:22px}.dash-quick button span .i{width:19px;height:19px}.orange-btn,.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}.dash-panel-head h2,.dash-section-title{display:flex;align-items:center;gap:8px}.dash-panel-head h2 .i,.dash-section-title .i{color:#c2410c}.tips-rocket{display:flex;align-items:center;justify-content:center}.tips-rocket .i{width:28px;height:28px}.dash-hero-kicker{display:flex;align-items:center;gap:6px}</style>
 <!-- tokens.css يُحمَّل بعد الـ CSS الداخلي عمدًا حتى تطغى قيمه على :root أعلاه -->
 <link href="tokens.css?v=6482079b" rel="stylesheet"/>
@@ -152,7 +152,7 @@
 <div class="delivery-method-toggle">
 <label class="delivery-method-opt"><input checked="" id="deliveryMethodHome" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="home"/><span>🏠 توصيل باب دار</span></label>
 <label class="delivery-method-opt"><input id="deliveryMethodOffice" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="office"/><span>🏤 توصيل للمكتب</span></label>
-<label class="delivery-method-opt"><input id="deliveryMethodSpecial" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="special"/><span>🏷️ أسعار خاصة (للمكتب)</span></label>
+<label class="delivery-method-opt"><input id="deliveryMethodSpecial" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="special"/><span>🏷️ أسعار خاصة</span></label><label class="delivery-method-opt"><input id="deliveryMethodYalidine" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="yalidine"/><span><img src="yalidine-logo.png" alt="Yalidine" style="height:18px;vertical-align:middle;margin-left:4px"> Yalidine</span></label><label class="delivery-method-opt"><input id="deliveryMethodGuepexKazi" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="guepexkazi"/><span><img src="guepex-logo.webp" alt="Guepex Delivery" style="height:18px;vertical-align:middle;margin-left:4px"> <img src="kazi-tour-logo.png" alt="Kazi Tour" style="height:18px;vertical-align:middle;margin-left:4px"> Guepex ou Kazi Tour</span></label><label class="delivery-method-opt"><input id="deliveryMethodTransport" name="deliveryMethod" onchange="window.updateDeliveryMethodUI()" type="radio" value="transport"/><span>🚐 Transport خاص</span></label>
 </div>
 <div id="deliveryMethodHomeFields" style="margin-top:12px">
 <label>شركات التوصيل — باب الدار</label>
@@ -161,8 +161,13 @@
 <div class="multi-select-menu" id="shippingHomeMenu"></div>
 </div>
 </div>
-<div id="deliveryMethodOfficeFields" style="margin-top:12px;display:none">
-<label>شركات التوصيل — المكتب <small style="font-weight:600;color:#8b94a1">(عند اختيار «أسعار خاصة» يكون التوصيل للمكتب بالأسعار الخاصة)</small></label>
+<div id="deliveryMethodSpecialFields" style="margin-top:12px;display:none">
+<small class="hint" style="display:block;line-height:1.8">🏷️ سعر التوصيل لهذا المنتج يؤخذ تلقائيًا من جدول «أسعار التوصيل ← 🏷️ أسعار خاصة» (69 ولاية) حسب ولاية الزبون. الولاية التي سعرها فارغ لا يتوفر فيها التوصيل، و0 = مجاني.</small>
+</div>
+<div id="deliveryMethodCarrierFields" style="margin-top:12px;display:none"><small class="hint" style="display:block;line-height:1.8">🚚 سعر التوصيل لهذا المنتج يؤخذ تلقائيًا من جدول «أسعار التوصيل» الخاص بشركة التوصيل المختارة، حسب ولاية الزبون. الخانة الفارغة = غير متوفر، و0 = مجاني.</small></div>
+<div id="addonsEditorWrap" style="display:none;margin-top:14px"></div>
+<div id="transportInfoWrap" style="display:none;margin-top:14px"></div><div id="deliveryMethodOfficeFields" style="margin-top:12px;display:none">
+<label>شركات التوصيل — المكتب</label>
 <div class="multi-select empty" data-value="" id="shippingOfficeSelect">
 <button class="multi-select-btn" onclick="toggleMultiSelect(this)" type="button">اختر شركة</button>
 <div class="multi-select-menu" id="shippingOfficeMenu"></div>
@@ -227,6 +232,8 @@
 <section class="view hidden" id="view-orders">
 <div class="page-head" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
 <div><h1>الطلبات</h1><p>إدارة جميع طلبات المتجر من مكان واحد.</p></div>
+<div style="display:flex;gap:8px;align-items:center">
+<button class="funnel-btn trash-open-btn" id="ordersTrashBtn" onclick="window.openOrdersTrash()" title="سلة المحذوفات (تُحفظ 30 يومًا)" type="button">🗑 المحذوفات<span class="trash-badge hidden" id="ordersTrashCount"></span></button>
 <div class="orders-filter-wrap">
 <button class="funnel-btn" id="ordersFilterBtn" onclick="window.toggleOrdersFilterMenu()" type="button">🔽 فلتر</button>
 <div class="orders-filter-menu hidden" id="ordersFilterMenu">
@@ -236,6 +243,7 @@
 <button data-status="مكتملة" onclick="window.setOrderStatusFilter('مكتملة')" type="button">مكتملة</button>
 <button data-status="ملغية" onclick="window.setOrderStatusFilter('ملغية')" type="button">ملغية</button>
 <button data-status="غير مكتملة" onclick="window.setOrderStatusFilter('غير مكتملة')" type="button">غير مكتملة</button>
+</div>
 </div>
 </div>
 </div>
@@ -351,7 +359,7 @@
 </div></div>
 <section class="view hidden" id="view-categories"><div class="page-head"><div><h1>التصنيفات</h1><p>إدارة الفئات المستخدمة عند إضافة المنتجات.</p></div><button class="orange-btn" onclick="openCategoryForm()" type="button">＋ إضافة فئة</button></div><div class="panel"><div class="category-form hidden" id="categoryForm"><input id="categoryId" type="hidden"/><div class="category-form-grid"><label>اسم الفئة<input id="categoryName" placeholder="مثال: أدوات"/></label><label>اسم الفئة بالفرنسية (اختياري)<input id="categoryNameFr" placeholder="مثال: Outils"/></label><label>المعرّف<input id="categoryKey" placeholder="مثال: tools"/></label><label>الأيقونة<input id="categoryIcon" maxlength="4" placeholder="🔧"/></label></div><small class="hint">إذا تركته فارغًا، يظهر الاسم العربي للزبون الفرنسي أيضًا.</small><div class="category-form-grid" style="grid-template-columns:1fr 1fr;margin-top:12px"><label>وصف SEO مختصر (اختياري)<input id="categoryDescription" placeholder="مثال: أدوات كهربائية ومعدات منزلية مختارة للاستخدام اليومي، مع الدفع عند الاستلام والتوصيل لكل ولايات الجزائر."/></label><label>نفس الوصف بالفرنسية (اختياري)<input id="categoryDescriptionFr" placeholder="مثال: Outils électriques et équipements ménagers sélectionnés..."/></label></div><small class="hint">يظهر هذا الوصف في صفحة الفئة وفي نتائج البحث بدل الجملة العامة الافتراضية. اكتب جملة طبيعية مختلفة لكل فئة (لا تكررها).</small><div class="form-actions"><button class="green" onclick="saveCategory()" type="button">💾 حفظ الفئة</button><button class="gray" onclick="closeCategoryForm()" type="button">إلغاء</button></div><div class="status hidden" id="categoryStatus"></div></div><div class="categories-list" id="categoriesList"><div class="empty-card">⏳ جاري تحميل التصنيفات...</div></div></div></section>
 <section class="view hidden" id="view-shipping-rates">
-<div class="page-head"><div><h1>أسعار التوصيل</h1><p>تحديد سعر وشركة التوصيل لكل ولاية من ولايات الجزائر (58 ولاية المعتمدة في المتجر) — ثلاثة أقسام منفصلة: باب الدار والمكتب والأسعار الخاصة.</p></div><button class="green" onclick="saveShippingRates()" type="button">💾 حفظ الأسعار</button></div>
+<div class="page-head"><div><h1>أسعار التوصيل</h1><p>تحديد سعر وشركة التوصيل لكل ولاية من ولايات الجزائر (58 ولاية المعتمدة في المتجر) — ثلاثة أقسام منفصلة تمامًا: باب الدار والمكتب والأسعار الخاصة (69 ولاية).</p></div><button class="green" onclick="saveShippingRates()" type="button">💾 حفظ الأسعار</button></div>
 <div class="panel">
 <div class="shipping-type-toggle">
 <div class="shipping-type-card" id="shippingTabOffice" onclick="window.switchShippingTab('office')"><span class="st-left"><span class="st-icon">🏢</span> توصيل للمكتب</span><span class="st-count">58 ولاية</span></div>
@@ -399,8 +407,16 @@
 <button class="shipping-more-btn" id="shippingMoreOffice" onclick="window.toggleShippingMore('office')" style="display:none" type="button">▼ عرض المزيد</button>
 </div>
 <div class="shipping-rates-section hidden" id="shippingSectionSpecial">
-<h2 class="shipping-rates-section-title">🏷️ أسعار التوصيل الخاصة – المكتب <small style="font-weight:600;color:#8b94a1;font-size:11px">(69 ولاية)</small></h2>
-<p style="margin:0 0 10px;font-size:12px;line-height:1.7;color:#667085;font-weight:600">أسعار توصيل خاصة بالمكتب فقط، تُطبَّق على المنتجات التي تختار لها «🏷️ أسعار خاصة (للمكتب)» في قسم التوصيل داخل نموذج المنتج. اترك الخانة فارغة لاستعمال سعر المكتب العادي لتلك الولاية.</p>
+<h2 class="shipping-rates-section-title">🏷️ أسعار التوصيل الخاصة <small style="font-weight:600;color:#8b94a1;font-size:11px">(69 ولاية)</small></h2>
+<p style="margin:0 0 10px;font-size:12px;line-height:1.7;color:#667085;font-weight:600">أسعار خاصة مستقلة بذاتها (لا ترتبط بأسعار باب الدار ولا المكتب): سعر واحد لكل ولاية من الـ69 ولاية، وتُستعمل للمنتجات التي تختار لها «🏷️ أسعار خاصة» في نموذج المنتج. الخانة الفارغة = التوصيل غير متوفر في تلك الولاية، و0 = توصيل مجاني.</p>
+<div class="shipping-rates-bulk" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+<span>تعبئة تلقائية (بدون كتابة يدوية):</span>
+<button class="outline-action bd-btn bd-btn-outline" onclick="fillSpecialRates('home')" type="button">نسخ أسعار باب الدار</button>
+<button class="outline-action bd-btn bd-btn-outline" onclick="fillSpecialRates('office')" type="button">نسخ أسعار المكتب</button>
+<input id="specialBulkPrice" min="0" placeholder="سعر موحد (دج)" step="50" style="width:130px" type="number"/>
+<button class="outline-action bd-btn bd-btn-outline" onclick="fillSpecialRates('fixed')" type="button">تطبيق على الفارغة</button>
+</div>
+<small style="display:block;margin:0 0 10px;color:#667085;font-weight:600">النسخ يملأ الخانات الفارغة فقط (الولايات 1–58)، ثم تبقى الأسعار الخاصة مستقلة ويمكنك تعديل أي ولاية. الولايات 59–69 ليس لها سعر سابق، استعمل «سعر موحد» لها. لا تنسَ زر «حفظ».</small>
 <div class="shipping-rates-panel">
 <div class="shipping-rates-head cols-special"><div>رقم</div><div>الولاية</div><div>السعر الخاص (دج)</div></div>
 <div id="shippingRatesBodySpecial"><div class="empty-card">⏳ جاري تحميل الأسعار...</div></div>
@@ -419,8 +435,8 @@
 <div class="modal hidden" id="settingsModal"><div class="modal-card"><button class="modal-close" onclick="closeSetting()">×</button><div class="modal-icon" id="settingModalIcon">⚙</div><h2 id="settingModalTitle">الإعداد</h2><p class="modal-desc" id="settingModalDesc"></p><div id="settingModalBody"></div><div class="modal-actions"><button class="green" onclick="saveSetting()">💾 حفظ الإعدادات</button><button class="gray" onclick="closeSetting()">إلغاء</button></div></div></div>
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
-<script src="admin-init.js?v=708c1124"></script>
-<script src="admin-app.js?v=22679c9c" type="module"></script>
+<script src="admin-init.js?v=38f589b7"></script>
+<script src="admin-app.js?v=4b33dc75" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
