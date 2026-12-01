@@ -228,21 +228,21 @@ const deliveryMethodOfficeRadio=document.getElementById("deliveryMethodOffice");
 const deliveryMethodSpecialRadio=document.getElementById("deliveryMethodSpecial");
 const deliveryMethodHomeFields=document.getElementById("deliveryMethodHomeFields");
 const deliveryMethodOfficeFields=document.getElementById("deliveryMethodOfficeFields");
-window.updateDeliveryMethodUI=function(){
-  const isOffice=!!((deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked)||(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked));
-  if(deliveryMethodHomeFields) deliveryMethodHomeFields.style.display=isOffice?"none":"block";
+const deliveryMethodSpecialFields=document.getElementById("deliveryMethodSpecialFields");
+window.updateDeliveryMethodUI=function(){ const isSpecial=isSpecialDeliverySelected(); const isYal=isYalidineDeliverySelected(); const isOffice=!!(deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked); if(deliveryMethodHomeFields) deliveryMethodHomeFields.style.display=(!isOffice&&!isSpecial&&!isYal)?"block":"none"; const yalF=document.getElementById("deliveryMethodCarrierFields"); if(yalF) yalF.style.display=isYal?"block":"none";
   if(deliveryMethodOfficeFields) deliveryMethodOfficeFields.style.display=isOffice?"block":"none";
+  if(deliveryMethodSpecialFields) deliveryMethodSpecialFields.style.display=isSpecial?"block":"none";
 };
-function currentDeliveryMethod(){
-  return ((deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked)||(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked))?"office":"home";
+// «أسعار خاصة»: خيار مستقل — سعر التوصيل من جدول «أسعار التوصيل ← أسعار خاصة» (69 ولاية). يُحفظ deliveryMethod="special" فقط.
+function isSpecialDeliverySelected(){return !!(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked);}
+const BZ_CARRIER_KEYS=["yalidine","guepexkazi","transport"];
+function selectedCarrierKey(){const r=document.querySelector('input[name="deliveryMethod"]:checked');return r&&BZ_CARRIER_KEYS.includes(r.value)?r.value:null;}
+function isYalidineDeliverySelected(){return !!selectedCarrierKey();}
+function currentDeliveryMethod(){ if(isSpecialDeliverySelected()) return "special"; {const ck=selectedCarrierKey(); if(ck) return ck;}
+  return (deliveryMethodOfficeRadio&&deliveryMethodOfficeRadio.checked)?"office":"home";
 }
-// «أسعار خاصة»: توصيل للمكتب بالأسعار الخاصة (يُحفظ deliveryMethod="office" + specialOfficePrice=true)
-function isSpecialOfficeSelected(){return !!(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked);}
-function setDeliveryMethod(method,special){
-  const isOffice=method==="office";
-  const isSpecial=isOffice&&special===true;
-  if(deliveryMethodHomeRadio) deliveryMethodHomeRadio.checked=!isOffice;
-  if(deliveryMethodOfficeRadio) deliveryMethodOfficeRadio.checked=isOffice&&!isSpecial;
+function setDeliveryMethod(method){ const isSpecial=method==="special"; const isOffice=method==="office"; const isYal=BZ_CARRIER_KEYS.includes(method); if(deliveryMethodHomeRadio) deliveryMethodHomeRadio.checked=!isOffice&&!isSpecial&&!isYal; document.querySelectorAll('input[name="deliveryMethod"]').forEach(r=>{ if(BZ_CARRIER_KEYS.includes(r.value)) r.checked=(r.value===method); });
+  if(deliveryMethodOfficeRadio) deliveryMethodOfficeRadio.checked=isOffice;
   if(deliveryMethodSpecialRadio) deliveryMethodSpecialRadio.checked=isSpecial;
   window.updateDeliveryMethodUI();
 }
@@ -709,6 +709,7 @@ window.bazarLoadOrders=async function(force=false){
       window.adminOrders.sort((a,b)=>{const ta=a.createdAt?.seconds||0,tb=b.createdAt?.seconds||0;return tb-ta;});
       ordersLoaded=true;
       ordersPage=1; selectedOrders.clear(); renderOrders();
+      loadTrash(true).catch(e=>console.warn("trash",e));
       if(window.bazarLoadAbandoned&&!abandonedLoaded)window.bazarLoadAbandoned(true);
       if(window.bazarLoadBlockedIps && !blockedIpsLoaded) window.bazarLoadBlockedIps().then(()=>{ if(document.getElementById("view-orders")&&!document.getElementById("view-orders").classList.contains("hidden")) renderOrders(); }).catch(()=>{});
       if(window.bazarLoadProducts && !productsLoaded){
@@ -764,7 +765,7 @@ function abandonedOrderRowHtml(a){
       <div class="order-cell oc-select" onclick="event.stopPropagation()"></div>
       <div class="order-cell oc-num">—</div>
       <div class="order-cell oc-customer">${esc(a.customerName||"غير متوفر")}<br><small dir="ltr" style="color:#8a93a0">${esc(phone)}</small>${a.wilaya?`<br><small style="color:#8a93a0">${esc(a.wilaya)}</small>`:""}</div>
-      <div class="order-cell oc-product"><div class="order-product-cell">${img?`<img class="order-product-img" src="${esc(img)}" onerror="this.style.display='none'">`:`<span class="order-product-img ph">📦</span>`}<div><span class="order-product-name">${esc(a.product||"منتج غير محدد")}</span>${a.variant?`<br><small>${esc(a.variant)}</small>`:""}</div></div></div>
+      <div class="order-cell oc-product"><div class="order-product-cell">${img?`<img class="order-product-img" src="${esc(img)}" onerror="this.style.display='none'">`:`<span class="order-product-img ph">📦</span>`}<div><span class="order-product-name">${esc(a.product||"منتج غير محدد")}</span>${a.variant?`<br><small>${esc(a.variant)}</small>`:""}${a.addons?`<br><small>➕ ${esc(a.addons)}</small>`:""}</div></div></div>
       <div class="order-cell oc-qty">${Number(a.quantity||1)}</div>
       <div class="order-cell oc-total">${Number(a.total)>0?money(a.total):"—"}</div>
       <div class="order-cell oc-status">${abandonedBadgeHtml(a)}</div>
@@ -1390,17 +1391,197 @@ window.bulkDeleteProducts=async()=>{
   const btn=document.getElementById("bulkDeleteProducts"); if(btn)btn.disabled=true;
   try{await Promise.all(ids.map(id=>deleteDoc(doc(db,"products",id)))); products=products.filter(p=>!selectedProducts.has(p.id)); selectedProducts.clear();
     const total=Math.max(1,Math.ceil(getFilteredProducts().length/ITEMS_PER_PAGE)); if(productsPage>total)productsPage=total; render();updateStats();show(`تم حذف ${ids.length} منتج بنجاح ✅`,"ok");
+    window.bazarQueueFresh(ids.map(id=>({op:"remove",id:String(id)})));
     window.bazarRefreshSeoAfterDelete();
   }catch(e){console.error(e);show("تعذر حذف بعض المنتجات: "+(e.message||"خطأ غير معروف"),"err");}
   finally{updateBulkUi("products");}
 };
+
+// ===== 🗑 سلة محذوفات الطلبات (حذف آمن: تبقى الطلبية 30 يومًا ثم تُمسح تلقائيًا) =====
+// «حذف» طلبية = نقلها (batch ذرّي) من collection "orders" إلى "deletedOrders" مع deletedAt و expiresAt.
+// الـ batch ذرّي: إن فشل النقل (مثلاً لم تُنشر firestore.rules الجديدة) لا يُحذف شيء من الطلبات.
+// من السلة: استرجاع (يعيد الطلبية بنفس المعرّف والبيانات) أو حذف نهائي أو تفريغ كامل.
+// التنظيف التلقائي: كل طلبية انتهت مدتها تُمسح عند فتح لوحة التحكم / فتح السلة.
+const TRASH_COL="deletedOrders", TRASH_DAYS=30, TRASH_DAY_MS=86400000;
+let trashItems=[], trashLoaded=false, trashLoading=null;
+const trashSelected=new Set();
+(function injectTrashCss(){
+  if(document.getElementById("trashCss"))return;
+  const st=document.createElement("style"); st.id="trashCss";
+  st.textContent=`
+.funnel-btn.trash-open-btn{width:auto;padding:0 14px;font-size:14px;font-weight:700;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.trash-badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.trash-badge.hidden{display:none}
+#trashModal{position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;direction:rtl}
+#trashModal .tr-box{background:#fff;width:100%;max-width:760px;max-height:92vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+@media(min-width:700px){#trashModal{align-items:center}#trashModal .tr-box{border-radius:18px;max-height:88vh}}
+#trashModal .tr-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #eef0f3}
+#trashModal .tr-head h3{margin:0;font-size:18px}
+#trashModal .tr-x{border:0;background:#f3f4f6;width:36px;height:36px;border-radius:10px;font-size:18px;cursor:pointer}
+#trashModal .tr-note{margin:10px 16px 0;padding:9px 12px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;font-size:13px;line-height:1.6}
+#trashModal .tr-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 16px}
+#trashModal .tr-tools label{display:flex;align-items:center;gap:6px;font-size:13px;margin-inline-end:auto}
+#trashModal .tr-btn{border:1px solid #dfe3e8;background:#fff;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+#trashModal .tr-btn:disabled{opacity:.45;cursor:not-allowed}
+#trashModal .tr-btn.ok{background:#16a34a;border-color:#16a34a;color:#fff}
+#trashModal .tr-btn.bad{background:#fee2e2;border-color:#fecaca;color:#b91c1c}
+#trashModal .tr-list{overflow:auto;padding:0 16px 16px;display:flex;flex-direction:column;gap:10px}
+#trashModal .tr-item{display:flex;gap:10px;align-items:flex-start;border:1px solid #eef0f3;border-radius:14px;padding:12px;background:#fafbfc}
+#trashModal .tr-item input{margin-top:4px;width:18px;height:18px;flex:none}
+#trashModal .tr-main{flex:1;min-width:0}
+#trashModal .tr-top{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:14px}
+#trashModal .tr-sub{color:#64748b;font-size:12.5px;margin-top:3px;line-height:1.7;word-break:break-word}
+#trashModal .tr-left{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:700;background:#e0f2fe;color:#075985}
+#trashModal .tr-left.soon{background:#fee2e2;color:#b91c1c}
+#trashModal .tr-acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+#trashModal .tr-empty{text-align:center;color:#94a3b8;padding:36px 10px;font-size:14px}`;
+  document.head.appendChild(st);
+})();
+function trashClean(o){const d={...o};["id","orderSeq","__abandoned"].forEach(k=>delete d[k]);return d}
+function trashRestoreData(t){const d={...t};["id","originalId","orderNumber","deletedAt","expiresAt","orderSeq"].forEach(k=>delete d[k]);return d}
+function trashDaysLeft(t){return Math.max(0,Math.ceil((tsMs(t.expiresAt)-Date.now())/TRASH_DAY_MS))}
+function trashIsExpired(t){return tsMs(t.expiresAt)<=Date.now()}
+function trashSort(){trashItems.sort((a,b)=>tsMs(b.deletedAt)-tsMs(a.deletedAt))}
+function trashUpdateBadge(){
+  const el=document.getElementById("ordersTrashCount"); if(!el)return;
+  const n=trashItems.length; el.textContent=n>99?"99+":String(n); el.classList.toggle("hidden",!n);
+}
+function reseqOrders(){
+  const a=window.adminOrders||[];
+  [...a].sort((x,y)=>(x.createdAt?.seconds||0)-(y.createdAt?.seconds||0)).forEach((o,i)=>{o.orderSeq=i+1;});
+  a.sort((x,y)=>(y.createdAt?.seconds||0)-(x.createdAt?.seconds||0));
+}
+function refreshOrdersAfterChange(){
+  const total=Math.max(1,Math.ceil((window.adminOrders||[]).length/ITEMS_PER_PAGE)); if(ordersPage>total)ordersPage=total;
+  updateOrderStats((window.adminOrders||[]).length); renderOrders(); trashUpdateBadge();
+}
+async function trashDeleteDocs(ids){
+  for(let i=0;i<ids.length;i+=400){
+    const b=writeBatch(db); ids.slice(i,i+400).forEach(id=>b.delete(doc(db,TRASH_COL,id))); await b.commit();
+  }
+}
+// تحميل السلة + مسح المنتهية تلقائيًا (الاستعلام على حقل واحد فقط: لا يحتاج index مركّب)
+async function loadTrash(force){
+  if(trashLoading)return trashLoading;
+  if(trashLoaded&&!force)return;
+  trashLoading=(async()=>{
+    try{
+      const snap=await getDocs(collection(db,TRASH_COL));
+      let items=snap.docs.map(d=>({id:d.id,...(d.data()||{})}));
+      const expired=items.filter(trashIsExpired);
+      if(expired.length){ try{await trashDeleteDocs(expired.map(x=>x.id));}catch(e){console.warn("trash purge",e);} const gone=new Set(expired.map(x=>x.id)); items=items.filter(x=>!gone.has(x.id)); }
+      trashItems=items; trashSort(); trashLoaded=true; trashUpdateBadge();
+    }finally{trashLoading=null;}
+  })();
+  return trashLoading;
+}
+// نقل طلبات إلى السلة. يرجع عدد ما نُقل فعلاً.
+async function trashOrdersByIds(ids){
+  const list=(window.adminOrders||[]).filter(o=>ids.includes(o.id));
+  if(!list.length)return 0;
+  const expiresAt=new Date(Date.now()+TRASH_DAYS*TRASH_DAY_MS);
+  let moved=0;
+  for(let i=0;i<list.length;i+=200){
+    const chunk=list.slice(i,i+200), b=writeBatch(db);
+    chunk.forEach(o=>{
+      b.set(doc(db,TRASH_COL,o.id),{...trashClean(o),originalId:o.id,orderNumber:orderDisplayId(o),deletedAt:serverTimestamp(),expiresAt});
+      b.delete(doc(db,"orders",o.id));
+    });
+    await b.commit(); moved+=chunk.length;
+    const gone=new Set(chunk.map(o=>o.id));
+    chunk.forEach(o=>{trashItems=trashItems.filter(t=>t.id!==o.id); trashItems.push({...trashClean(o),id:o.id,originalId:o.id,orderNumber:orderDisplayId(o),deletedAt:new Date(),expiresAt});});
+    window.adminOrders=(window.adminOrders||[]).filter(o=>!gone.has(o.id)); gone.forEach(id=>selectedOrders.delete(id));
+  }
+  trashSort(); reseqOrders(); refreshOrdersAfterChange();
+  return moved;
+}
+function trashErrMsg(e){
+  const m=String(e&&e.message||e||"");
+  return /permission|insufficient/i.test(m)?"لم تُنشر قواعد Firestore الجديدة (deletedOrders) — انشر firestore.rules ثم أعد المحاولة. لم يُحذف أي شيء.":m||"خطأ غير معروف";
+}
+async function trashRestoreIds(ids){
+  const items=trashItems.filter(t=>ids.includes(t.id)&&!trashIsExpired(t));
+  for(let i=0;i<items.length;i+=200){
+    const chunk=items.slice(i,i+200), b=writeBatch(db);
+    chunk.forEach(t=>{b.set(doc(db,"orders",t.id),trashRestoreData(t)); b.delete(doc(db,TRASH_COL,t.id));});
+    await b.commit();
+    const back=new Set(chunk.map(t=>t.id));
+    chunk.forEach(t=>{window.adminOrders=(window.adminOrders||[]).filter(o=>o.id!==t.id); window.adminOrders.push({...trashRestoreData(t),id:t.id});});
+    trashItems=trashItems.filter(t=>!back.has(t.id)); back.forEach(id=>trashSelected.delete(id));
+  }
+  reseqOrders(); refreshOrdersAfterChange();
+  return items.length;
+}
+function trashItemHtml(t){
+  const left=trashDaysLeft(t), id=esc(t.id), name=t.customerName||t.name||"غير متوفر", ph=t.customerPhone||t.phone||"";
+  const dd=new Date(tsMs(t.deletedAt)||Date.now());
+  const dtxt=dd.getFullYear()+"-"+pad2(dd.getMonth()+1)+"-"+pad2(dd.getDate())+" "+pad2(dd.getHours())+":"+pad2(dd.getMinutes());
+  return `<div class="tr-item">
+    <input type="checkbox" ${trashSelected.has(t.id)?"checked":""} onchange="window.trashToggle('${id}',this.checked)">
+    <div class="tr-main">
+      <div class="tr-top"><span>${esc(t.orderNumber||"#"+String(t.id).slice(-6).toUpperCase())} · ${esc(name)}</span><span>${money(t.total)}</span></div>
+      <div class="tr-sub">${esc(t.product||"منتج غير محدد")}${t.variant?" — "+esc(t.variant):""}${ph?`<br><span dir="ltr">${esc(ph)}</span>`:""}<br>الحالة: ${esc(t.status||"جديد")} · حُذفت: ${dtxt}</div>
+      <span class="tr-left ${left<=3?"soon":""}">⏳ تُمسح تلقائيًا بعد ${left} ${left===1?"يوم":"أيام"}</span>
+      <div class="tr-acts">
+        <button class="tr-btn ok" type="button" onclick="window.trashRestoreOne('${id}')">♻ استرجاع</button>
+        <button class="tr-btn bad" type="button" onclick="window.trashDeleteOne('${id}')">❌ حذف نهائي</button>
+      </div>
+    </div></div>`;
+}
+function renderTrash(){
+  const box=document.getElementById("trashList"); if(!box)return;
+  box.innerHTML=trashItems.length?trashItems.map(trashItemHtml).join(""):'<div class="tr-empty">🗑<br>سلة المحذوفات فارغة</div>';
+  const n=trashSelected.size;
+  const set=(id,dis)=>{const el=document.getElementById(id); if(el)el.disabled=dis;};
+  set("trashRestoreSel",!n); set("trashDeleteSel",!n); set("trashEmptyAll",!trashItems.length);
+  const c=document.getElementById("trashSelCount"); if(c)c.textContent=n?`${n} محدد`:"تحديد الكل";
+  const all=document.getElementById("trashSelAll"); if(all)all.checked=!!trashItems.length&&n===trashItems.length;
+  trashUpdateBadge();
+}
+window.trashToggle=(id,on)=>{on?trashSelected.add(id):trashSelected.delete(id); renderTrash();};
+window.trashToggleAll=on=>{trashSelected.clear(); if(on)trashItems.forEach(t=>trashSelected.add(t.id)); renderTrash();};
+window.trashRestoreOne=async id=>{
+  try{const n=await trashRestoreIds([id]); renderTrash(); show(n?"تم استرجاع الطلبية ✅":"انتهت مدة هذه الطلبية","ok");}
+  catch(e){console.error(e);show("تعذر الاسترجاع: "+trashErrMsg(e),"err");}
+};
+window.trashRestoreSelected=async()=>{
+  const ids=[...trashSelected]; if(!ids.length)return;
+  try{const n=await trashRestoreIds(ids); renderTrash(); show(`تم استرجاع ${n} طلبية ✅`,"ok");}
+  catch(e){console.error(e);show("تعذر الاسترجاع: "+trashErrMsg(e),"err");}
+};
+async function trashPermanent(ids,msg){
+  if(!ids.length||!confirm(msg))return;
+  try{await trashDeleteDocs(ids); const gone=new Set(ids); trashItems=trashItems.filter(t=>!gone.has(t.id)); ids.forEach(id=>trashSelected.delete(id)); renderTrash(); show(`تم حذف ${ids.length} طلبية نهائيًا ✅`,"ok");}
+  catch(e){console.error(e);show("تعذر الحذف النهائي: "+trashErrMsg(e),"err");}
+}
+window.trashDeleteOne=id=>trashPermanent([id],"حذف هذه الطلبية نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.");
+window.trashDeleteSelected=()=>trashPermanent([...trashSelected],`حذف ${trashSelected.size} طلبية نهائيًا؟ لا يمكن التراجع.`);
+window.trashEmpty=()=>trashPermanent(trashItems.map(t=>t.id),`تفريغ السلة؟ سيتم حذف ${trashItems.length} طلبية نهائيًا ولا يمكن استرجاعها.`);
+window.closeOrdersTrash=()=>{document.getElementById("trashModal")?.remove(); document.body.style.overflow="";};
+window.openOrdersTrash=async()=>{
+  if(document.getElementById("trashModal"))return;
+  const m=document.createElement("div"); m.id="trashModal";
+  m.onclick=e=>{if(e.target===m)window.closeOrdersTrash();};
+  m.innerHTML=`<div class="tr-box">
+    <div class="tr-head"><h3>🗑 سلة المحذوفات</h3><button class="tr-x" type="button" onclick="window.closeOrdersTrash()">✕</button></div>
+    <div class="tr-note">الطلبات المحذوفة تبقى هنا ${TRASH_DAYS} يومًا ثم تُمسح نهائيًا بشكل تلقائي. يمكنك استرجاعها أو حذفها نهائيًا في أي وقت.</div>
+    <div class="tr-tools">
+      <label><input type="checkbox" id="trashSelAll" onchange="window.trashToggleAll(this.checked)"><span id="trashSelCount">تحديد الكل</span></label>
+      <button class="tr-btn ok" id="trashRestoreSel" type="button" onclick="window.trashRestoreSelected()" disabled>♻ استرجاع المحدد</button>
+      <button class="tr-btn bad" id="trashDeleteSel" type="button" onclick="window.trashDeleteSelected()" disabled>❌ حذف المحدد</button>
+      <button class="tr-btn bad" id="trashEmptyAll" type="button" onclick="window.trashEmpty()" disabled>تفريغ السلة</button>
+    </div>
+    <div class="tr-list" id="trashList"><div class="tr-empty">⏳ جاري التحميل...</div></div></div>`;
+  document.body.appendChild(m); document.body.style.overflow="hidden";
+  try{await loadTrash(true);}catch(e){console.error(e); const l=document.getElementById("trashList"); if(l)l.innerHTML='<div class="tr-empty">❌ تعذر قراءة السلة: '+esc(trashErrMsg(e))+'</div>'; return;}
+  trashSelected.clear(); renderTrash();
+};
 window.bulkDeleteOrders=async()=>{
   const ids=[...selectedOrders]; if(!ids.length)return;
-  if(!confirm(`هل تريد حذف ${ids.length} طلبية نهائيًا؟`))return;
+  if(!confirm(`نقل ${ids.length} طلبية إلى سلة المحذوفات؟ (تبقى ${TRASH_DAYS} يومًا ويمكنك استرجاعها)`))return;
   const btn=document.getElementById("bulkDeleteOrders"); if(btn)btn.disabled=true;
-  try{await Promise.all(ids.map(id=>deleteDoc(doc(db,"orders",id)))); window.adminOrders=(window.adminOrders||[]).filter(o=>!selectedOrders.has(o.id)); selectedOrders.clear();
-    const total=Math.max(1,Math.ceil((window.adminOrders||[]).length/ITEMS_PER_PAGE)); if(ordersPage>total)ordersPage=total; updateOrderStats((window.adminOrders||[]).length); renderOrders();show(`تم حذف ${ids.length} طلبية بنجاح ✅`,"ok");
-  }catch(e){console.error(e);show("تعذر حذف بعض الطلبيات: "+(e.message||"خطأ غير معروف"),"err");}
+  try{const n=await trashOrdersByIds(ids); show(`تم نقل ${n} طلبية إلى سلة المحذوفات ✅`,"ok");}
+  catch(e){console.error(e);show("تعذر الحذف: "+trashErrMsg(e),"err");}
   finally{updateBulkUi("orders");}
 };
 
@@ -1413,7 +1594,7 @@ window.bazarLoadAddons=function(){
   },function(e){console.warn("addons realtime",e);});
 };
 
-window.deleteOrder=async id=>{if(!confirm("حذف هذه الطلبية؟"))return;try{await deleteDoc(doc(db,"orders",id));window.adminOrders=(window.adminOrders||[]).filter(o=>o.id!==id);selectedOrders.delete(id);const total=Math.max(1,Math.ceil((window.adminOrders||[]).length/ITEMS_PER_PAGE));if(ordersPage>total)ordersPage=total;updateOrderStats((window.adminOrders||[]).length);renderOrders();show("تم حذف الطلبية ✅","ok");if(window.__detailOrderId===id)window.backToOrders()}catch(e){alert("تعذر حذف الطلبية: "+e.message)}};
+window.deleteOrder=async id=>{if(!confirm("نقل هذه الطلبية إلى سلة المحذوفات؟ (تبقى "+TRASH_DAYS+" يومًا ويمكنك استرجاعها)"))return;try{await trashOrdersByIds([id]);show("تم نقل الطلبية إلى سلة المحذوفات ✅","ok");if(window.__detailOrderId===id)window.backToOrders()}catch(e){console.error(e);alert("تعذر الحذف: "+trashErrMsg(e))}};
 
 // ===== سجل الحظر المتقدم: مشترك بين أرقام الهاتف وعناوين IP =====
 // كل وثيقة فـ collection "blockedPhones" (المعرّف = رقم الهاتف) أو "blockedIps" (المعرّف = ipKey) تحمل:
@@ -1782,17 +1963,13 @@ window.blockOrderIp=async function(orderId){
   }else if(related.length<1){
     show("هذا العنوان محظور مسبقًا","ok");return;
   }
-  if(related.length>0&&confirm(`يوجد ${related.length} طلب${related.length>1?"ات":""} من عنوان IP ‏${n.display}.\nهل تريد حذفها نهائيًا (إن كانت طلبات وهمية)؟`)){
+  if(related.length>0&&confirm(`يوجد ${related.length} طلب${related.length>1?"ات":""} من عنوان IP ‏${n.display}.\nهل تريد نقلها إلى سلة المحذوفات (إن كانت طلبات وهمية)؟`)){
     try{
-      await Promise.all(related.map(x=>deleteDoc(doc(db,"orders",x.id))));
       const gone=new Set(related.map(x=>x.id));
-      window.adminOrders=(window.adminOrders||[]).filter(x=>!gone.has(x.id));
-      gone.forEach(id=>selectedOrders.delete(id));
-      const total=Math.max(1,Math.ceil((window.adminOrders||[]).length/ITEMS_PER_PAGE));if(ordersPage>total)ordersPage=total;
-      updateOrderStats((window.adminOrders||[]).length);
-      show(`تم حذف ${related.length} طلب ✅`,"ok");
+      await trashOrdersByIds(related.map(x=>x.id));
+      show(`تم نقل ${related.length} طلب إلى سلة المحذوفات ✅`,"ok");
       if(gone.has(window.__detailOrderId)){window.backToOrders();return}
-    }catch(e){console.error(e);show("تعذر حذف بعض الطلبات: "+(e.message||"خطأ غير معروف"),"err")}
+    }catch(e){console.error(e);show("تعذر الحذف: "+trashErrMsg(e),"err")}
   }
   renderOrders();
   if(window.__detailOrderId&&(window.adminOrders||[]).some(x=>x.id===window.__detailOrderId)){
@@ -1838,6 +2015,37 @@ window.bazarCheckWorker=async function(){
 // ===== تشغيل تحديث صفحات SEO بعد تغيير البانر =====
 // POST /trigger-seo على الـ Worker: يتحقق من توكن الأدمن ثم يشغّل GitHub Action. لا يرمي خطأ أبدًا،
 // بل يرجع {ok, message} حتى لا يُفسد مسار حفظ الإعدادات. توكن GitHub يبقى داخل الـ Worker فقط.
+// ===== نشر المنتج فورًا بلا قراءة Firestore =====
+// كل حفظ/حذف/نشر يُسجَّل هنا ثم يُرسَل مع طلب /trigger-seo؛ الـ workflow يكتبه في fresh.json (ملف ثابت)
+// فتقرؤه الصفحة الرئيسية فوق catalog.json خلال دقيقة أو اثنتين بدل انتظار الـ cron (6 ساعات).
+// نُرسل آخر العمليات كلها في كل مرة (غير مؤذٍ إن تكرّرت) لأن GitHub يُسقط الطلبات المنتظرة المتتالية.
+window.__bazarFreshOps=[];
+window.bazarQueueFresh=function(ops){
+  const q=window.__bazarFreshOps;
+  (ops||[]).forEach(o=>{
+    if(!o||!o.id)return;
+    const i=q.findIndex(x=>x.id===o.id);
+    if(i>=0)q.splice(i,1);
+    q.push(o);
+  });
+  while(q.length>24)q.shift();
+};
+window.bazarFreshPayload=function(){
+  const q=window.__bazarFreshOps,out=[];let size=0;
+  for(let i=q.length-1;i>=0;i--){
+    const n=JSON.stringify(q[i]).length+1;
+    if(size+n>52000)break;
+    size+=n;out.unshift(q[i]);
+  }
+  return out.length?{ops:out}:null;
+};
+window.bazarFreshOpFrom=function(id,p){
+  if(!id||!p)return null;
+  const f={};
+  ["name","name_fr","slug","sku","price","oldPrice","category","stock","published","featured","showReviews","description","description_fr","image","images","shippingHome","shippingOffice","deliveryMethod"].forEach(k=>{if(p[k]!==undefined)f[k]=p[k];});
+  if(f.images&&!Array.isArray(f.images))delete f.images;
+  return{op:"upsert",id:String(id),f};
+};
 window.bazarTriggerSeo=async function(){
   const user=window.bazarAuth&&window.bazarAuth.currentUser;
   if(!user)return{ok:false,message:"جلسة الدخول انتهت، سجّل الدخول من جديد"};
@@ -1850,7 +2058,7 @@ window.bazarTriggerSeo=async function(){
     const r=await fetch(BAZAR_WORKER_BASE+"/trigger-seo",{
       method:"POST",
       headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({idToken}),
+      body:JSON.stringify(Object.assign({idToken},(function(){const f=window.bazarFreshPayload&&window.bazarFreshPayload();return f?{fresh:f}:{};})())),
       signal:ctrl.signal
     });
     let j=null;
@@ -1879,7 +2087,7 @@ window.bazarRefreshSeoAfterDelete=function(){
   window.__bazarSeoDeleteTimer=setTimeout(async function(){
     let r;
     try{r=await window.bazarTriggerSeo();}catch(e){r={ok:false,message:"خطأ غير متوقع"};}
-    if(!r||!r.ok)show("تم الحذف ✅ لكن تعذر تحديث صفحات المتجر الثابتة فورًا ("+((r&&r.message)||"سبب غير معروف")+"). ستُحدَّث تلقائيًا خلال 6 ساعات كحد أقصى.","err");
+    if(!r||!r.ok)console.warn("SEO static refresh failed (products are live via Firestore):",r&&r.message);
   },4000);
 };
 window.blockIpManual=async function(){
@@ -2207,10 +2415,27 @@ window.copyProductLink=async function(id){
 };
 
 // تجهيز بيانات المنتج لإعلان Marketplace مع إبقاء النشر النهائي يدويًا داخل Facebook.
-const BD_MP_USERSCRIPT="// ==UserScript==\n// @name         Bazar Dzair - تعبئة Marketplace\n// @namespace    bazar-dzair\n// @version      1.7\n// @description  يملأ العنوان والسعر والوصف ويحاول رفع الصور تلقائياً (يحتاج سكربت الصور المساعد)\n// @match        https://*.facebook.com/*\n// @run-at       document-start\n// @grant        none\n// ==/UserScript==\n(function () {\n  \"use strict\";\n  var KEY = \"bdmp_data\";\n  var pendingDT = null;\n  var consumed = false;\n  var IMG = \"bdmp_imgs\";\n  var curT = 0;\n\n  function save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }\n  function clearData() { try { localStorage.removeItem(KEY); localStorage.removeItem(IMG); } catch (e) {} }\n  function load() {\n    try {\n      var raw = localStorage.getItem(KEY);\n      if (!raw) return null;\n      var o = JSON.parse(raw);\n      if (Date.now() - o.t > 15 * 60 * 1000) { clearData(); return null; }\n      curT = o.t;\n      return o.d;\n    } catch (e) { return null; }\n  }\n\n  try {\n    var m = location.hash.match(/bdmp=([^&]+)/);\n    if (m) {\n      var json = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));\n      save({ t: Date.now(), d: JSON.parse(json) });\n      history.replaceState(null, \"\", location.pathname + location.search);\n    }\n  } catch (e) {}\n\n  // اعتراض فتح نافذة اختيار الملفات: عندما يحاول فيسبوك فتحها نمرّر له الصور مباشرة\n  function feed(input) {\n    input.files = pendingDT.files;\n    pendingDT = null;\n    consumed = true;\n    input.dispatchEvent(new Event(\"input\", { bubbles: true }));\n    input.dispatchEvent(new Event(\"change\", { bubbles: true }));\n  }\n  try {\n    var origClick = HTMLInputElement.prototype.click;\n    HTMLInputElement.prototype.click = function () {\n      if (this.type === \"file\" && pendingDT) { try { feed(this); return; } catch (e) {} }\n      return origClick.apply(this, arguments);\n    };\n    if (HTMLInputElement.prototype.showPicker) {\n      var origPick = HTMLInputElement.prototype.showPicker;\n      HTMLInputElement.prototype.showPicker = function () {\n        if (this.type === \"file\" && pendingDT) { try { feed(this); return; } catch (e) {} }\n        return origPick.apply(this, arguments);\n      };\n    }\n  } catch (e) {}\n\n  function setVal(el, v) {\n    var proto = el.tagName === \"TEXTAREA\" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;\n    Object.getOwnPropertyDescriptor(proto, \"value\").set.call(el, v);\n    el.dispatchEvent(new Event(\"input\", { bubbles: true }));\n    el.dispatchEvent(new Event(\"change\", { bubbles: true }));\n  }\n  function labelText(e) {\n    var t = (e.getAttribute(\"aria-label\") || \"\") + \" \" + (e.getAttribute(\"placeholder\") || \"\");\n    var lab = e.closest(\"label\");\n    if (lab) t += \" \" + lab.innerText;\n    if (e.id) {\n      var f = document.querySelector('label[for=\"' + e.id + '\"]');\n      if (f) t += \" \" + f.innerText;\n    }\n    var p = e.parentElement;\n    for (var i = 0; i < 3 && p; i++, p = p.parentElement) {\n      var prev = p.previousElementSibling;\n      if (prev && prev.innerText && prev.innerText.length < 60) { t += \" \" + prev.innerText; break; }\n    }\n    return t.toLowerCase();\n  }\n  function find(keys, tag) {\n    return Array.prototype.slice.call(document.querySelectorAll(tag)).find(function (e) {\n      if (e.type === \"hidden\" || e.type === \"checkbox\" || e.type === \"search\") return false;\n      var l = labelText(e);\n      return keys.some(function (k) { return l.indexOf(k) > -1; });\n    });\n  }\n  function textInputs() {\n    return Array.prototype.slice.call(document.querySelectorAll(\"input\")).filter(function (e) {\n      return (!e.type || [\"text\", \"number\", \"tel\"].indexOf(e.type) > -1) && e.offsetParent !== null;\n    });\n  }\n  var PHOTO_RE = /إضافة صور|اضافة صور|add photos|ajouter des photos/i;\n  function findPhotoButton() {\n    var els = Array.prototype.slice.call(document.querySelectorAll(\"button,label,[role=button],a,span,div\")).filter(function (e) {\n      var t = e.textContent || \"\";\n      return t.length < 40 && PHOTO_RE.test(t);\n    });\n    if (!els.length) return null;\n    els.sort(function (a, b) { return a.textContent.length - b.textContent.length; });\n    var el = els[0];\n    return el.closest(\"button,label,[role=button]\") || el;\n  }\n  function findFileInput() {\n    var all = Array.prototype.slice.call(document.querySelectorAll('input[type=\"file\"]'));\n    if (!all.length) return null;\n    var btn = findPhotoButton();\n    if (btn) {\n      if (btn.tagName === \"LABEL\" && btn.htmlFor) { var byFor = document.getElementById(btn.htmlFor); if (byFor && byFor.type === \"file\") return byFor; }\n      var p = btn;\n      for (var k = 0; k < 5 && p; k++, p = p.parentElement) {\n        var f = p.querySelector('input[type=\"file\"]');\n        if (f) return f;\n      }\n    }\n    return all.find(function (e) { return (e.getAttribute(\"accept\") || \"\").indexOf(\"image\") > -1; }) || all[0];\n  }\n  function previews() {\n    var n = Array.prototype.slice.call(document.images).filter(function (i) { return (i.src || \"\").indexOf(\"blob:\") === 0; }).length;\n    return n + document.querySelectorAll('[style*=\"blob:\"]').length;\n  }\n  function banner(text) {\n    var b = document.getElementById(\"bdmp-banner\");\n    if (!b) {\n      b = document.createElement(\"div\");\n      b.id = \"bdmp-banner\";\n      b.style.cssText = \"position:fixed;z-index:2147483647;bottom:14px;left:50%;transform:translateX(-50%);background:#182536;color:#fff;padding:10px 16px;border-radius:12px;font:14px sans-serif;direction:rtl;box-shadow:0 6px 24px rgba(0,0,0,.3);max-width:90%\";\n      document.documentElement.appendChild(b);\n    }\n    b.textContent = text;\n    return b;\n  }\n\n  function toFile(x) {\n    var bin = atob(x.data.split(\",\")[1]);\n    var u = new Uint8Array(bin.length);\n    for (var j = 0; j < bin.length; j++) u[j] = bin.charCodeAt(j);\n    return new File([u], x.name, { type: x.type || \"image/jpeg\" });\n  }\n  function waitImages() {\n    return new Promise(function (res, rej) {\n      var t0 = Date.now();\n      (function poll() {\n        var o = null;\n        try { o = JSON.parse(localStorage.getItem(IMG) || \"null\"); } catch (e) {}\n        if (o && o.t === curT) {\n          if (o.error) { rej(new Error(\"السكربت المساعد: \" + o.error)); return; }\n          var dt = new DataTransfer();\n          o.files.forEach(function (x) { dt.items.add(toFile(x)); });\n          res(dt);\n          return;\n        }\n        if (Date.now() - t0 > 45000) { rej(new Error(\"لم تصل الصور من السكربت المساعد، تأكد أنه مثبّت ومفعّل\")); return; }\n        setTimeout(poll, 500);\n      })();\n    });\n  }\n\n  // رفع الصور: 1) نضغط زر «إضافة صور» ونعترض نافذة الاختيار 2) إن لم ينجح نضع الملفات في خانة الملفات مباشرة\n  function uploadPhotos(urls, cb) {\n    waitImages().then(function (dt) {\n      if (!dt.files.length) { cb(false, \"لا توجد صور\"); return; }\n      var before = previews();\n      pendingDT = dt;\n      var btn = findPhotoButton();\n      if (btn) { try { btn.click(); } catch (e) {} }\n      setTimeout(function () {\n        if (consumed && previews() > before) { cb(true); return; }\n        pendingDT = null;\n        var input = findFileInput();\n        var target = null;\n        if (input) {\n          try {\n            input.files = dt.files;\n            input.dispatchEvent(new Event(\"input\", { bubbles: true }));\n            input.dispatchEvent(new Event(\"change\", { bubbles: true }));\n            target = input.closest(\"label\") || input.parentElement;\n          } catch (e) {}\n        }\n        try {\n          var t2 = target || btn || document.body;\n          [\"dragenter\", \"dragover\", \"drop\"].forEach(function (n) {\n            t2.dispatchEvent(new DragEvent(n, { bubbles: true, cancelable: true, dataTransfer: dt }));\n          });\n        } catch (e) {}\n        setTimeout(function () {\n          var ok = previews() > before;\n          cb(ok, ok ? \"\" : \"لا استجابة؛ خانة ملفات=\" + (input ? 1 : 0) + \"، زر=\" + (btn ? 1 : 0) + \"، اعتراض=\" + (consumed ? 1 : 0));\n        }, 4000);\n      }, 4000);\n    }).catch(function (e) { cb(false, e && e.message ? e.message : \"فشل تحميل الصور\"); });\n  }\n\n  var done = {};\n  var started = Date.now();\n  var shownNoData = false;\n  var photoState = \"\";\n  var photoErr = \"\";\n  var photoStart = 0;\n  var timer = setInterval(function () {\n    var age = Date.now() - started;\n    if (age > 120000) { clearInterval(timer); return; }\n    if (!/\\/marketplace\\/(create|selling)/.test(location.pathname)) {\n      if (age > 8000 && load()) banner(\"السكربت يعمل لكن هذه ليست صفحة إنشاء إعلان: \" + location.pathname);\n      return;\n    }\n    var d = load();\n    if (!d) {\n      if (!shownNoData) { shownNoData = true; banner(\"السكربت يعمل لكن لم تصله بيانات المنتج. ارجع للوحة التحكم واضغط الزر مرة أخرى\"); }\n      if (age > 15000) clearInterval(timer);\n      return;\n    }\n    var rows = [\n      [\"title\", [\"title\", \"العنوان\", \"titre\", \"ماذا تبيع\", \"what are you selling\", \"quoi vendez\"], \"input\", d.title],\n      [\"price\", [\"price\", \"السعر\", \"prix\", \"(da)\"], \"input\", d.price],\n      [\"description\", [\"description\", \"الوصف\"], \"textarea\", d.description]\n    ];\n    rows.forEach(function (r) {\n      if (done[r[0]]) return;\n      var el = find(r[1], r[2]);\n      if (el) { el.focus(); setVal(el, r[3]); done[r[0]] = true; }\n    });\n    if (age > 5000 && (!done.title || !done.price || !done.description)) {\n      var ti = textInputs();\n      if (!done.title && ti[0]) { ti[0].focus(); setVal(ti[0], d.title); done.title = true; }\n      if (!done.price && ti[1]) { ti[1].focus(); setVal(ti[1], d.price); done.price = true; }\n      if (!done.description) {\n        var ta = Array.prototype.slice.call(document.querySelectorAll(\"textarea\")).filter(function (e) { return e.offsetParent !== null; })[0];\n        if (ta) { ta.focus(); setVal(ta, d.description); done.description = true; }\n      }\n    }\n    var n = Object.keys(done).length;\n    var hasImgs = d.images && d.images.length;\n    if (hasImgs && !photoState && n === 3 && (findPhotoButton() || findFileInput())) {\n      photoState = \"busy\"; photoStart = Date.now(); banner(\"جارٍ رفع الصور…\");\n      uploadPhotos(d.images, function (ok, err) { photoState = ok ? \"ok\" : \"fail\"; photoErr = err || \"\"; });\n    } else if (hasImgs && !photoState && age > 25000) { photoState = \"fail\"; photoErr = \"لم يظهر زر إضافة الصور\"; }\n    if (photoState === \"busy\" && Date.now() - photoStart > 90000) { photoState = \"fail\"; photoErr = \"انتهت المهلة\"; }\n    var photosDone = !hasImgs || photoState === \"ok\" || photoState === \"fail\";\n    if (n === 3 && photosDone) {\n      clearInterval(timer);\n      clearData();\n      var b = banner(photoState === \"fail\" ? \"تمت تعبئة النص ✅ الصور لم تُرفع تلقائيًا (\" + photoErr + \") — استعمل زر «تنزيل الصور» ثم أضفها يدويًا\" : hasImgs ? \"تمت تعبئة الحقول والصور ✅ اختر الفئة ثم انشر\" : \"تمت تعبئة الحقول ✅ أضف الصورة ثم انشر\");\n      setTimeout(function () { b.remove(); }, 12000);\n    } else if (age > 12000 && n < 3) {\n      banner(\"وصلت البيانات، لكن وجدتُ \" + n + \" من 3 حقول. تأكد أنك في صفحة «عنصر للبيع»\");\n    }\n  }, 700);\n})();\n";
-const BD_MP_HELPER="// ==UserScript==\n// @name         Bazar Dzair - تحميل الصور (مساعد)\n// @namespace    bazar-dzair\n// @version      1.0\n// @description  يحمّل صور المنتج ويسلّمها لسكربت تعبئة Marketplace\n// @match        https://*.facebook.com/*\n// @run-at       document-start\n// @grant        GM_xmlhttpRequest\n// @connect      res.cloudinary.com\n// @connect      *\n// ==/UserScript==\n(function () {\n  \"use strict\";\n  var KEY = \"bdmp_data\";\n  var IMG = \"bdmp_imgs\";\n  var handled = 0;\n  var started = Date.now();\n\n  function gmBlob(url) {\n    return new Promise(function (res, rej) {\n      GM_xmlhttpRequest({\n        method: \"GET\", url: url, responseType: \"blob\", timeout: 20000,\n        onload: function (r) { r.status >= 200 && r.status < 300 && r.response ? res(r.response) : rej(new Error(\"HTTP \" + r.status)); },\n        onerror: function () { rej(new Error(\"network\")); },\n        ontimeout: function () { rej(new Error(\"timeout\")); }\n      });\n    });\n  }\n  function toDataUrl(blob) {\n    return new Promise(function (res, rej) {\n      var fr = new FileReader();\n      fr.onload = function () { res(fr.result); };\n      fr.onerror = function () { rej(new Error(\"read\")); };\n      fr.readAsDataURL(blob);\n    });\n  }\n\n  var timer = setInterval(function () {\n    if (Date.now() - started > 150000) { clearInterval(timer); return; }\n    var o;\n    try { o = JSON.parse(localStorage.getItem(KEY) || \"null\"); } catch (e) { return; }\n    if (!o || !o.d || !o.d.images || !o.d.images.length || handled === o.t) return;\n    handled = o.t;\n    var urls = o.d.images.slice(0, 6).map(function (u) { return u.replace(\"w_1600\", \"w_1000\"); });\n    var files = [];\n    urls.reduce(function (chain, u, i) {\n      return chain.then(function () {\n        return gmBlob(u).then(toDataUrl).then(function (data) {\n          files.push({ name: \"bazar-\" + (i + 1) + \".jpg\", type: \"image/jpeg\", data: data });\n        });\n      });\n    }, Promise.resolve()).then(function () {\n      localStorage.setItem(IMG, JSON.stringify({ t: o.t, files: files }));\n    }).catch(function (e) {\n      try { localStorage.setItem(IMG, JSON.stringify({ t: o.t, error: (e && e.message) || \"error\" })); } catch (x) {}\n    });\n  }, 500);\n})();\n";
+const BD_MP_USERSCRIPT="// ==UserScript==\n// @name         Bazar Dzair - تعبئة Marketplace\n// @namespace    bazar-dzair\n// @version      2.0\n// @description  يملأ العنوان والسعر والوصف في Marketplace ويرفع الصور بزر مستقل (يحتاج سكربت الصور المساعد)\n// @match        https://*.facebook.com/*\n// @match        https://bazar-dzair.github.io/*\n// @run-at       document-start\n// @grant        none\n// ==/UserScript==\n(function () {\n  \"use strict\";\n  var KEY = \"bdmp_data\", IMG = \"bdmp_imgs\", FILLED = \"bdmp_filled\", VER = \"2.0\";\n\n  // علامة تخبر لوحة التحكم أن السكربت مثبّت (لا يفعل شيئًا آخر هناك)\n  if (location.hostname.indexOf(\"facebook.com\") === -1) {\n    try { document.documentElement.setAttribute(\"data-bdmp\", VER); } catch (e) {}\n    return;\n  }\n\n  var curT = 0;\n  function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }\n  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }\n  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }\n  function clearAll() { lsDel(KEY); lsDel(IMG); }\n  function load() {\n    try {\n      var raw = ls(KEY);\n      if (!raw) return null;\n      var o = JSON.parse(raw);\n      if (Date.now() - o.t > 15 * 60 * 1000) { clearAll(); return null; }\n      curT = o.t;\n      return o.d;\n    } catch (e) { return null; }\n  }\n\n  // استلام البيانات من رابط لوحة التحكم\n  try {\n    var m = location.hash.match(/bdmp=([^&]+)/);\n    if (m) {\n      var json = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));\n      lsDel(IMG); lsDel(FILLED);\n      lsSet(KEY, JSON.stringify({ t: Date.now(), d: JSON.parse(json) }));\n      history.replaceState(null, \"\", location.pathname + location.search);\n    }\n  } catch (e) {}\n\n  /* ---------- أدوات ---------- */\n  function visible(e) {\n    if (!e || e.disabled || e.type === \"hidden\") return false;\n    var r = e.getBoundingClientRect();\n    return r.width > 0 && r.height > 0;\n  }\n  function digits(s) { return String(s || \"\").replace(/[^\\d]/g, \"\"); }\n  function norm(s) { return String(s || \"\").replace(/\\s+/g, \" \").trim(); }\n\n  // يضبط القيمة بالطريقة التي يلتقطها React ويرمي الأحداث الصحيحة\n  function setVal(el, v) {\n    var proto = el.tagName === \"TEXTAREA\" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;\n    var setter = Object.getOwnPropertyDescriptor(proto, \"value\").set;\n    try { el.focus({ preventScroll: true }); } catch (e) {}\n    setter.call(el, v);\n    var ev;\n    try { ev = new InputEvent(\"input\", { bubbles: true, inputType: \"insertText\", data: v }); }\n    catch (e) { ev = new Event(\"input\", { bubbles: true }); }\n    el.dispatchEvent(ev);\n    el.dispatchEvent(new Event(\"change\", { bubbles: true }));\n  }\n\n  // نص العنوان الظاهر للحقل: aria-label / placeholder / label / أقرب حاوية قصيرة النص\n  function labelOf(e) {\n    var t = (e.getAttribute(\"aria-label\") || \"\") + \" \" + (e.getAttribute(\"placeholder\") || \"\");\n    var lab = e.closest(\"label\");\n    if (lab) t += \" \" + lab.innerText;\n    if (e.id) { var f = document.querySelector('label[for=\"' + e.id + '\"]'); if (f) t += \" \" + f.innerText; }\n    var p = e.parentElement;\n    for (var i = 0; i < 4 && p; i++, p = p.parentElement) {\n      var tx = p.innerText || \"\";\n      if (tx && tx.length < 70) { t += \" \" + tx; break; }\n    }\n    return t.toLowerCase();\n  }\n  var RE = {\n    title: /ماذا تبيع|العنوان|\\btitle\\b|titre|what are you selling|quoi vendez/i,\n    price: /السعر|\\bprice\\b|prix|\\(da\\)/i,\n    description: /الوصف|description/i\n  };\n  function fields() {\n    return Array.prototype.slice.call(document.querySelectorAll(\"input,textarea\")).filter(function (e) {\n      if (!visible(e)) return false;\n      if (e.tagName === \"INPUT\" && [\"text\", \"number\", \"tel\", \"\"].indexOf(e.type || \"\") === -1) return false;\n      return !e.readOnly;\n    });\n  }\n  var used = [];\n  function pick(kind, list, tag) {\n    var c = list.filter(function (e) { return used.indexOf(e) === -1 && (!tag || e.tagName === tag); });\n    var hit = c.find(function (e) { return RE[kind].test(labelOf(e)); });\n    return hit || null;\n  }\n\n  /* ---------- الواجهة ---------- */\n  var bar = null, barMsg = null, barBtns = null;\n  function ui() {\n    if (bar && document.documentElement.contains(bar)) return bar;\n    bar = document.createElement(\"div\");\n    bar.id = \"bdmp-banner\";\n    bar.style.cssText = \"position:fixed;z-index:2147483647;top:64px;left:50%;transform:translateX(-50%);width:92%;max-width:420px;background:#182536;color:#fff;padding:12px 14px;border-radius:14px;font:14px/1.6 sans-serif;direction:rtl;box-shadow:0 8px 28px rgba(0,0,0,.35)\";\n    barMsg = document.createElement(\"div\");\n    barBtns = document.createElement(\"div\");\n    barBtns.style.cssText = \"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px\";\n    var x = document.createElement(\"button\");\n    x.textContent = \"✕\";\n    x.setAttribute(\"aria-label\", \"إغلاق\");\n    x.style.cssText = \"position:absolute;left:8px;top:6px;background:none;border:0;color:#fff;font-size:16px;padding:4px 8px\";\n    x.onclick = function () { bar.remove(); clearAll(); };\n    bar.appendChild(x); bar.appendChild(barMsg); bar.appendChild(barBtns);\n    (document.body || document.documentElement).appendChild(bar);\n    return bar;\n  }\n  function say(text, buttons) {\n    ui(); barMsg.textContent = text; barBtns.innerHTML = \"\";\n    (buttons || []).forEach(function (b) {\n      var el = document.createElement(\"button\");\n      el.textContent = b[0];\n      el.style.cssText = \"background:#1877f2;color:#fff;border:0;border-radius:10px;padding:9px 12px;font:600 13px sans-serif\";\n      el.onclick = b[1];\n      barBtns.appendChild(el);\n    });\n  }\n\n  /* ---------- الصور ---------- */\n  function readImages() {\n    try {\n      var o = JSON.parse(ls(IMG) || \"null\");\n      if (o && o.t === curT) return o;\n    } catch (e) {}\n    return null;\n  }\n  function toFile(x) {\n    var bin = atob(x.data.split(\",\")[1]);\n    var u = new Uint8Array(bin.length);\n    for (var j = 0; j < bin.length; j++) u[j] = bin.charCodeAt(j);\n    return new File([u], x.name, { type: x.type || \"image/jpeg\" });\n  }\n  function toDT(o) {\n    var dt = new DataTransfer();\n    o.files.forEach(function (x) { dt.items.add(toFile(x)); });\n    return dt;\n  }\n  function previews() {\n    var n = Array.prototype.filter.call(document.images, function (i) { return (i.src || \"\").indexOf(\"blob:\") === 0; }).length;\n    return n + document.querySelectorAll('[style*=\"blob:\"]').length;\n  }\n  function fileInputs() {\n    return Array.prototype.slice.call(document.querySelectorAll('input[type=\"file\"]')).filter(function (e) {\n      var a = e.getAttribute(\"accept\") || \"\";\n      return !a || a.indexOf(\"image\") > -1;\n    });\n  }\n  function feed(input, dt) {\n    input.files = dt.files;\n    input.dispatchEvent(new Event(\"input\", { bubbles: true }));\n    input.dispatchEvent(new Event(\"change\", { bubbles: true }));\n  }\n  var PHOTO_RE = /إضافة صور|اضافة صور|add photos|ajouter des photos/i;\n  function photoButton() {\n    var els = Array.prototype.slice.call(document.querySelectorAll(\"[role=button],button,label\")).filter(function (e) {\n      var t = (e.textContent || \"\") + \" \" + (e.getAttribute(\"aria-label\") || \"\");\n      return t.length < 60 && PHOTO_RE.test(t) && visible(e);\n    });\n    els.sort(function (a, b) { return a.textContent.length - b.textContent.length; });\n    return els[0] || null;\n  }\n  // اعتراض مؤقت جدًا (6 ثوانٍ) لنافذة اختيار الملفات ثم إزالته نهائيًا حتى لا يتعارض مع الاختيار اليدوي\n  function interceptOnce(dt, ms, done) {\n    var P = HTMLInputElement.prototype, origClick = P.click, origPick = P.showPicker, hit = false;\n    function restore() { P.click = origClick; if (origPick) P.showPicker = origPick; }\n    function handler(orig) {\n      return function () {\n        if (!hit && this.type === \"file\") { hit = true; try { feed(this, dt); } catch (e) {} restore(); return; }\n        return orig && orig.apply(this, arguments);\n      };\n    }\n    P.click = handler(origClick);\n    if (origPick) P.showPicker = handler(origPick);\n    setTimeout(function () { restore(); done(hit); }, ms);\n  }\n  var uploading = false;\n  function uploadPhotos() {\n    if (uploading) return;\n    var o = readImages();\n    if (!o) { say(\"الصور لم تصل بعد من السكربت المساعد… انتظر ثوانٍ ثم اضغط مجددًا.\", [[\"📷 إعادة المحاولة\", uploadPhotos]]); return; }\n    if (o.error) { say(\"تعذر تحميل الصور: \" + o.error, [[\"💾 حفظ الصور\", saveImages]]); return; }\n    uploading = true;\n    say(\"جارٍ رفع الصور…\");\n    var dt = toDT(o), before = previews();\n    function check(cb) { setTimeout(function () { cb(previews() > before); }, 3500); }\n    function fail() {\n      uploading = false;\n      say(\"لم ينجح الرفع التلقائي. احفظ الصور في هاتفك ثم أضفها من زر الصور في فيسبوك.\", [[\"💾 حفظ الصور في الهاتف\", saveImages], [\"📷 محاولة أخرى\", uploadPhotos]]);\n    }\n    function success() { uploading = false; say(\"تم رفع الصور ✅ راجع الفئة ثم اضغط نشر.\", []); lsDel(IMG); lsDel(KEY); }\n    // 1) تمرير الملفات مباشرة لخانة الملفات إن وُجدت\n    var inp = fileInputs()[0];\n    if (inp) { try { feed(inp, dt); } catch (e) {} }\n    check(function (good) {\n      if (good) { success(); return; }\n      // 2) نضغط زر «إضافة صور» ونعترض نافذة الاختيار لفترة قصيرة\n      var btn = photoButton();\n      if (!btn) { fail(); return; }\n      interceptOnce(dt, 6000, function () {\n        check(function (g2) { g2 ? success() : fail(); });\n      });\n      try { btn.click(); } catch (e) {}\n    });\n  }\n  function saveImages() {\n    var o = readImages();\n    if (!o || !o.files) { say(\"لا توجد صور محمّلة.\"); return; }\n    o.files.forEach(function (x, i) {\n      setTimeout(function () {\n        var f = toFile(x), a = document.createElement(\"a\");\n        a.href = URL.createObjectURL(f); a.download = x.name; document.body.appendChild(a); a.click(); a.remove();\n      }, i * 700);\n    });\n    say(\"تم حفظ \" + o.files.length + \" صورة في التنزيلات. اضغط زر الصور في فيسبوك واختَرها من «التنزيلات».\");\n  }\n\n  /* ---------- التعبئة ---------- */\n  var ok = { title: false, price: false, description: false };\n  var started = Date.now(), notified = false, photoOffered = false, noData = false;\n  var timer = setInterval(function () {\n    var age = Date.now() - started;\n    if (age > 120000) { clearInterval(timer); return; }\n    if (!/\\/marketplace\\/(create|selling|you)/.test(location.pathname)) return;\n    var d = load();\n    if (!d) {\n      if (!noData && age > 6000) { noData = true; say(\"لم تصل بيانات المنتج. ارجع للوحة التحكم واضغط «نشر» مرة أخرى.\"); }\n      return;\n    }\n    var hasImgs = d.images && d.images.length;\n\n    if (ls(FILLED) !== String(curT)) {\n      used = [];\n      var list = fields();\n      var vals = { title: d.title, price: digits(d.price) || \"0\", description: d.description };\n      var els = {\n        price: pick(\"price\", list, \"INPUT\"),\n        title: null, description: null\n      };\n      if (els.price) used.push(els.price);\n      els.title = pick(\"title\", list);\n      if (els.title) used.push(els.title);\n      els.description = pick(\"description\", list, \"TEXTAREA\") || (list.filter(function (e) { return e.tagName === \"TEXTAREA\" && used.indexOf(e) === -1; })[0] || null);\n      // احتياط بعد 4 ثوانٍ: السعر = حقل رقمي قيمته أرقام فقط (مثل 0)\n      if (!els.price && age > 4000) {\n        els.price = list.filter(function (e) { return e.tagName === \"INPUT\" && used.indexOf(e) === -1 && e !== els.title && /^[\\d,\\s.]*$/.test(e.value); })[0] || null;\n      }\n      [\"title\", \"price\", \"description\"].forEach(function (k) {\n        var el = els[k];\n        if (!el) return;\n        var cur = k === \"price\" ? digits(el.value) : norm(el.value);\n        var want = k === \"price\" ? vals.price : norm(vals[k]);\n        if (cur === want) { ok[k] = true; return; }\n        ok[k] = false;\n        setVal(el, vals[k]);\n      });\n      var n = (ok.title ? 1 : 0) + (ok.price ? 1 : 0) + (ok.description ? 1 : 0);\n      if (n === 3) {\n        lsSet(FILLED, String(curT));\n        try { document.activeElement && document.activeElement.blur(); } catch (e) {}\n      } else if (age > 15000 && !notified) {\n        notified = true;\n        say(\"تمت تعبئة \" + n + \" من 3 حقول. أكمل الناقص يدويًا (تأكد أنك في صفحة «عنصر للبيع»).\");\n      }\n    }\n\n    if (ls(FILLED) === String(curT) && !photoOffered) {\n      photoOffered = true;\n      if (hasImgs) say(\"تمت تعبئة الحقول ✅ لإضافة الصور اضغط الزر ثم اختر الفئة وانشر.\", [[\"📷 رفع الصور تلقائيًا\", uploadPhotos], [\"💾 حفظ الصور في الهاتف\", saveImages]]);\n      else { say(\"تمت تعبئة الحقول ✅ أضف الصورة ثم انشر.\"); lsDel(KEY); }\n    }\n  }, 800);\n})();\n";
+const BD_MP_HELPER="// ==UserScript==\n// @name         Bazar Dzair - تحميل الصور (مساعد)\n// @namespace    bazar-dzair\n// @version      2.0\n// @description  يحمّل صور المنتج ويسلّمها لسكربت تعبئة Marketplace\n// @match        https://*.facebook.com/*\n// @run-at       document-start\n// @grant        GM_xmlhttpRequest\n// @connect      res.cloudinary.com\n// @connect      *\n// ==/UserScript==\n(function () {\n  \"use strict\";\n  var KEY = \"bdmp_data\", IMG = \"bdmp_imgs\", handled = 0, busy = false, started = Date.now();\n\n  function gmBlob(url) {\n    return new Promise(function (res, rej) {\n      GM_xmlhttpRequest({\n        method: \"GET\", url: url, responseType: \"blob\", timeout: 25000,\n        onload: function (r) { r.status >= 200 && r.status < 300 && r.response ? res(r.response) : rej(new Error(\"HTTP \" + r.status)); },\n        onerror: function () { rej(new Error(\"network\")); },\n        ontimeout: function () { rej(new Error(\"timeout\")); }\n      });\n    });\n  }\n  function toDataUrl(blob) {\n    return new Promise(function (res, rej) {\n      var fr = new FileReader();\n      fr.onload = function () { res(fr.result); };\n      fr.onerror = function () { rej(new Error(\"read\")); };\n      fr.readAsDataURL(blob);\n    });\n  }\n  function resize(u, w) { return u.replace(/w_\\d+/, \"w_\" + w); }\n\n  // يحفظ النتيجة؛ عند امتلاء التخزين يقلّل عدد الصور تدريجيًا\n  function store(t, files) {\n    var n = files.length;\n    while (n > 0) {\n      try { localStorage.setItem(IMG, JSON.stringify({ t: t, files: files.slice(0, n) })); return true; }\n      catch (e) { n = Math.floor(n / 2); }\n    }\n    return false;\n  }\n\n  function run(o) {\n    busy = true;\n    var urls = o.d.images.slice(0, 6).map(function (u) { return resize(u, 1000); });\n    var files = [];\n    urls.reduce(function (chain, u, i) {\n      return chain.then(function () {\n        return gmBlob(u).then(toDataUrl).then(function (data) {\n          files.push({ name: \"bazar-\" + (i + 1) + \".jpg\", type: \"image/jpeg\", data: data });\n        }).catch(function (e) { if (i === 0) throw e; });\n      });\n    }, Promise.resolve()).then(function () {\n      if (!files.length || !store(o.t, files)) throw new Error(\"storage\");\n    }).catch(function (e) {\n      try { localStorage.setItem(IMG, JSON.stringify({ t: o.t, error: (e && e.message) || \"error\" })); } catch (x) {}\n    }).then(function () { busy = false; });\n  }\n\n  var timer = setInterval(function () {\n    if (Date.now() - started > 150000) { clearInterval(timer); return; }\n    if (busy) return;\n    var o;\n    try { o = JSON.parse(localStorage.getItem(KEY) || \"null\"); } catch (e) { return; }\n    if (!o || !o.d || !o.d.images || !o.d.images.length || handled === o.t) return;\n    handled = o.t;\n    run(o);\n  }, 500);\n})();\n";
 const BD_MP_BOOKMARKLET='javascript:(async()=>{try{const t=await navigator.clipboard.readText();if(t.indexOf("BDMP:")!==0){alert("انسخ المنتج أولاً من لوحة التحكم (زر نسخ للماركيت)");return;}const d=JSON.parse(t.slice(5));const set=(el,v)=>{const pr=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(pr,"value").set.call(el,v);el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));};const find=(keys,tag)=>[...document.querySelectorAll(tag)].find(e=>{const l=((e.getAttribute("aria-label")||"")+" "+(e.closest("label")?e.closest("label").innerText:"")).toLowerCase();return keys.some(k=>l.includes(k));});const rows=[[["title","العنوان","titre"],"input",d.title],[["price","السعر","prix"],"input",d.price],[["description","الوصف"],"textarea",d.description]];let n=0;for(const r of rows){const e=find(r[0],r[1]);if(e){e.focus();set(e,r[2]);n++;}}alert(n===3?"تمت تعبئة الحقول ✅ أضف الصورة ثم انشر":"تمت تعبئة "+n+" من 3 حقول فقط، أكمل الباقي يدويًا");}catch(e){alert("تعذر التعبئة: "+e.message);}})();';
-window.prepareMarketplaceListing=function(id){
+function bdMpBuild(p){
+  const clean=v=>{const b=document.createElement("div");b.innerHTML=String(v||"");return (b.textContent||b.innerText||"").replace(/[ \t]+\n/g,"\n").replace(/\n{3,}/g,"\n\n").trim();};
+  const raw=(Array.isArray(p.images)&&p.images.length?p.images:[p.image||p.imageUrl||p.photo||""]).filter(Boolean).slice(0,10);
+  const images=raw.map(u=>{try{let a=new URL(u,location.href).href;if(/^https:\/\/res\.cloudinary\.com\//i.test(a)&&/\/upload\/v\d+\//.test(a))a=a.replace("/upload/","/upload/f_jpg,q_auto,w_1600/");return a;}catch(e){return "";}}).filter(Boolean);
+  const description=[clean(p.description||p.description_fr||""),"التوصيل متوفر إلى 58 ولاية.","الدفع عند الاستلام.","للمزيد من التفاصيل أو الطلب:",getProductStoreUrl(p)].filter(Boolean).join("\n\n");
+  return {title:String(p.name||"منتج من Bazar Dzair").trim().slice(0,100),price:String(Math.max(0,Math.round(Number(p.price)||0))),description,images};
+}
+window.publishToMarketplace=function(id){
+  const p=products.find(x=>x.id===id);
+  if(!p){show("تعذر العثور على المنتج","err");return;}
+  const d=bdMpBuild(p);
+  if(!document.documentElement.getAttribute("data-bdmp")){
+    show("لم يُكتشف سكربت التعبئة (v2). إن لم تُملأ الحقول حدّث السكربتين من ⋮ ← تجهيز Marketplace","err");
+  }
+  const b64=btoa(unescape(encodeURIComponent(JSON.stringify(d))));
+  window.open("https://www.facebook.com/marketplace/create/item/#bdmp="+encodeURIComponent(b64),"_blank","noopener");
+};
+window.prepareMarketplaceListing=function(id,openSetup){
   const p=products.find(x=>x.id===id);
   if(!p){show("تعذر العثور على المنتج","err");return;}
   const image=(Array.isArray(p.images)&&p.images.length?p.images[0]:"")||p.image||p.imageUrl||p.photo||"";
@@ -2238,7 +2463,7 @@ window.prepareMarketplaceListing=function(id){
     modal.innerHTML=`<section class="bd-marketplace-dialog" role="dialog" aria-modal="true" aria-labelledby="bdMarketplaceHeading">
       <button type="button" class="bd-marketplace-close" aria-label="إغلاق">×</button>
       <h2 id="bdMarketplaceHeading">تجهيز إعلان Facebook Marketplace</h2>
-      <p class="bd-marketplace-note">راجع المعلومات ثم اضغط «فتح Marketplace مع تعبئة تلقائية». تُملأ الحقول وحدها، ثم أضف الصورة وانشر بنفسك.</p>
+      <p class="bd-marketplace-note">راجع المعلومات ثم اضغط «فتح Marketplace مع تعبئة تلقائية». تُملأ الحقول وحدها، وفي فيسبوك يظهر زر «رفع الصور تلقائيًا» (أو «حفظ الصور في الهاتف» لإضافتها يدويًا)، ثم انشر بنفسك.</p>
       <label>عنوان الإعلان<input id="bdMarketplaceTitle" maxlength="100"></label>
       <label>السعر بالدينار الجزائري<input id="bdMarketplacePrice" inputmode="numeric"></label>
       <label>الوصف<textarea id="bdMarketplaceDescription" rows="8"></textarea></label>
@@ -2253,7 +2478,7 @@ window.prepareMarketplaceListing=function(id){
         <button type="button" data-open="image" class="bd-marketplace-secondary">فتح صورة المنتج</button>
         <button type="button" data-open="download" class="bd-marketplace-secondary">⬇️ تنزيل صور المنتج</button>
       </div>
-      <details class="bd-marketplace-foot"><summary>إعداد التعبئة التلقائية (مرة واحدة فقط)</summary><p>1) ثبّت Firefox ثم إضافة Tampermonkey. 2) في Tampermonkey أنشئ سكربتين منفصلين (كل كود في سكربت)، وامسح المحتوى الافتراضي قبل اللصق، ثم احفظ كليهما.</p><button type="button" data-copy="userscript">نسخ كود السكربت الأول (التعبئة)</button> <button type="button" data-copy="helper">نسخ كود السكربت الثاني (الصور)</button><hr><p>بديل: المفضلة (للتعبئة بعد «نسخ للماركيت»)</p><ol><li>اضغط «نسخ كود المفضلة».</li><li>في Chrome أضف أي صفحة إلى المفضلة وسمّها <b>ماركيت</b>.</li><li>عدّل المفضلة: امسح الرابط والصق الكود (إن حُذفت كلمة javascript: في أوله اكتبها بيدك).</li><li>في صفحة إنشاء الإعلان اكتب <b>ماركيت</b> في شريط العنوان واختر المفضلة من الاقتراحات.</li></ol><button type="button" data-copy="bookmarklet">نسخ كود المفضلة</button></details>
+      <details id="bdMpSetup" class="bd-marketplace-foot"><summary>إعداد التعبئة التلقائية (مرة واحدة فقط — الإصدار 2.0)</summary><p>1) ثبّت Firefox ثم إضافة Tampermonkey. 2) في Tampermonkey أنشئ سكربتين منفصلين (كل كود في سكربت)، وامسح المحتوى الافتراضي قبل اللصق، ثم احفظ كليهما. إن كان عندك الإصدار القديم فاحذفه أو الصق فوقه.</p><button type="button" data-copy="userscript">نسخ كود السكربت الأول (التعبئة)</button> <button type="button" data-copy="helper">نسخ كود السكربت الثاني (الصور)</button><hr><p>بديل: المفضلة (للتعبئة بعد «نسخ للماركيت»)</p><ol><li>اضغط «نسخ كود المفضلة».</li><li>في Chrome أضف أي صفحة إلى المفضلة وسمّها <b>ماركيت</b>.</li><li>عدّل المفضلة: امسح الرابط والصق الكود (إن حُذفت كلمة javascript: في أوله اكتبها بيدك).</li><li>في صفحة إنشاء الإعلان اكتب <b>ماركيت</b> في شريط العنوان واختر المفضلة من الاقتراحات.</li></ol><button type="button" data-copy="bookmarklet">نسخ كود المفضلة</button></details>
       <small class="bd-marketplace-foot">في Facebook أضف الصورة وحدد الفئة والموقع ثم راجع الإعلان واضغط نشر بنفسك.</small>
     </section>`;
     document.body.appendChild(modal);
@@ -2310,6 +2535,7 @@ window.prepareMarketplaceListing=function(id){
   document.getElementById("bdMarketplaceTitle").value=title;
   document.getElementById("bdMarketplacePrice").value=price;
   document.getElementById("bdMarketplaceDescription").value=description;
+  const setup=document.getElementById("bdMpSetup");if(setup)setup.open=!!openSetup;
   modal.classList.add("is-open");
 };
 
@@ -2350,9 +2576,10 @@ window.render=()=>{
       <div class="product-actions">
         <details class="product-menu"><summary title="خيارات إضافية">⋮</summary><div class="menu-popover">
           <button type="button" onclick="window.openProductStore('${esc(p.id)}')">👁️ عرض المنتج</button>
-          <button type="button" onclick="window.copyProductLink('${esc(p.id)}')">🔗 نسخ الرابط</button>\n          <button type="button" onclick="window.prepareMarketplaceListing('${esc(p.id)}')">🛍️ تجهيز Marketplace</button>
+          <button type="button" onclick="window.copyProductLink('${esc(p.id)}')">🔗 نسخ الرابط</button>\n          <button type="button" onclick="window.prepareMarketplaceListing('${esc(p.id)}')">🛍️ مراجعة وتجهيز Marketplace</button>
         </div></details>
         <div class="action-main">
+          <button class="icon-action-btn mp-icon bd-btn" type="button" title="نشر في Marketplace" aria-label="نشر في Marketplace" onclick="window.publishToMarketplace('${esc(p.id)}')">📢</button>
           <button class="icon-action-btn edit-icon bd-btn" type="button" title="تعديل" onclick="editProduct('${esc(p.id)}')">✏️</button>
           <button class="icon-action-btn delete-icon bd-btn" type="button" title="حذف" onclick="removeProduct('${esc(p.id)}')">🗑️</button>
         </div>
@@ -2396,7 +2623,55 @@ function setBtnSaving(on){
 // للتفعيل بالنقر، مع إمكانية إضافة قياس مخصّص غير موجود في القائمة الجاهزة. =====
 const CLOTHING_SIZE_PRESETS=["XS","S","M","L","XL","XXL","XXXL"];
 const SHOE_SIZE_PRESETS=["35","36","37","38","39","40","41","42","43","44","45","46"];
-let productColors=[];     // [{name,hexes:[...]}] — hexes قد يحمل لونًا واحدًا أو عدة ألوان مدموجة (كحذاء أبيض×أحمر×أزرق)
+let productColors=[];
+// ===== الإضافات/الاكسسوارات الاختيارية (تظهر فقط عند اختيار Guepex ou Kazi Tour) =====
+let productAddons=[];
+// ===== الضمان والوثائق المطلوبة (لشركة Transport خاص فقط) =====
+let productTransportInfo={ar:"",fr:""};
+function renderTransportInfoEditor(){
+  const wrap=document.getElementById("transportInfoWrap");
+  if(!wrap) return;
+  if(currentDeliveryMethod()!=="transport"){ wrap.style.display="none"; wrap.innerHTML=""; return; }
+  wrap.style.display="block";
+  wrap.innerHTML='<div style="font-weight:800;margin:10px 0 4px">📄 الضمان والوثائق المطلوبة للمنتج</div>'
+    +'<small class="hint" style="display:block;line-height:1.8;margin-bottom:8px">هذا النص يظهر للزبون عند ضغطه على زر «الضمان والوثائق المطلوبة». اكتب كل بند في سطر جديد.</small>'
+    +'<label>بالعربية</label><textarea id="transportInfoAr" rows="5" style="width:100%">'+escAddon(productTransportInfo.ar)+'</textarea>'
+    +'<label style="display:block;margin-top:8px">Français</label><textarea id="transportInfoFr" rows="5" style="width:100%">'+escAddon(productTransportInfo.fr)+'</textarea>';
+  wrap.querySelector("#transportInfoAr").addEventListener("input",e=>{ productTransportInfo.ar=e.target.value; });
+  wrap.querySelector("#transportInfoFr").addEventListener("input",e=>{ productTransportInfo.fr=e.target.value; });
+}
+function newAddonId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function addonsEditorVisible(){ return ["guepexkazi","transport"].includes(currentDeliveryMethod()); }
+function escAddon(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function renderAddonsEditor(){
+  const wrap=document.getElementById("addonsEditorWrap");
+  if(!wrap) return;
+  if(!addonsEditorVisible()){ wrap.style.display="none"; wrap.innerHTML=""; return; }
+  wrap.style.display="block";
+  const rows=productAddons.map((x,i)=>
+    '<div class="addon-row" data-i="'+i+'" style="display:grid;grid-template-columns:1fr 1fr 110px auto;gap:6px;margin-bottom:6px">'
+    +'<input data-f="nameAr" placeholder="الاسم بالعربية" value="'+escAddon(x.nameAr)+'">'
+    +'<input data-f="nameFr" placeholder="Nom en français" value="'+escAddon(x.nameFr)+'">'
+    +'<input data-f="price" type="number" min="0" step="50" placeholder="السعر دج" value="'+escAddon(x.price)+'">'
+    +'<button type="button" data-del="'+i+'" style="padding:0 10px">🗑️</button></div>'
+  ).join("");
+  wrap.innerHTML='<div style="font-weight:800;margin:10px 0 4px">🧩 الإضافات والاكسسوارات (اختيارية للزبون)</div>'
+    +'<small class="hint" style="display:block;line-height:1.8;margin-bottom:8px">يختار الزبون ما يريد، ويُضاف سعر كل إضافة إلى سعر المنتج. مثال: زوج مجاذف 12500 دج.</small>'
+    +rows
+    +'<button type="button" id="addAddonBtn" style="margin-top:4px">+ إضافة اكسسوار</button>';
+  wrap.querySelector("#addAddonBtn").onclick=()=>{ productAddons.push({id:newAddonId(),nameAr:"",nameFr:"",price:0}); renderAddonsEditor(); };
+  wrap.querySelectorAll(".addon-row input").forEach(inp=>inp.addEventListener("input",()=>{
+    const a=productAddons[Number(inp.closest(".addon-row").dataset.i)];
+    if(!a) return;
+    a[inp.dataset.f]= inp.dataset.f==="price" ? (Number(inp.value)||0) : inp.value;
+  }));
+  wrap.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{ productAddons.splice(Number(b.dataset.del),1); renderAddonsEditor(); });
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest&&e.target.closest("button");
+  if(b&&b.textContent.includes("مسح النموذج")){ productAddons=[]; renderAddonsEditor(); productTransportInfo={ar:"",fr:""}; renderTransportInfoEditor(); }
+},true);
+     // [{name,hexes:[...]}] — hexes قد يحمل لونًا واحدًا أو عدة ألوان مدموجة (كحذاء أبيض×أحمر×أزرق)
 let pendingColorHexes=[]; // الألوان المُضافة للخيار الحالي، قبل تأكيده باسم
 let productSizes=[];      // ["M","L",...] قياسات ملابس
 let productShoeSizes=[];  // ["40","41",...] قياسات أحذية
@@ -2513,12 +2788,13 @@ window.save=async()=>{
     description:descriptionInput?.value.trim()||"",
     description_fr:descriptionFrInput?.value.trim()||"",
     colors:productColors.slice(),
+     transportInfo:(currentDeliveryMethod()==="transport")?{ar:String(productTransportInfo.ar||"").trim(),fr:String(productTransportInfo.fr||"").trim()}:{ar:"",fr:""},
+     addons:(["guepexkazi","transport"].includes(currentDeliveryMethod()))?productAddons.filter(x=>String(x.nameAr||"").trim()).map(x=>({id:String(x.id),nameAr:String(x.nameAr).trim(),nameFr:String(x.nameFr||"").trim(),price:Number(x.price)||0})):[],
     sizes:productSizes.slice(),
     shoeSizes:productShoeSizes.slice(),
     deliveryMethod:currentDeliveryMethod(),
-    shippingHome:currentDeliveryMethod()==="home"?(shippingHomeSelect?.dataset.value||""):"",
-    shippingOffice:currentDeliveryMethod()==="office"?(shippingOfficeSelect?.dataset.value||""):"",
-    specialOfficePrice:isSpecialOfficeSelected(),
+    shippingHome:(!isSpecialDeliverySelected()&&currentDeliveryMethod()==="home")?(shippingHomeSelect?.dataset.value||""):"",
+    shippingOffice:(!isSpecialDeliverySelected()&&currentDeliveryMethod()==="office")?(shippingOfficeSelect?.dataset.value||""):"",
     image:"",
     images:[],
     updatedAt:serverTimestamp()
@@ -2559,7 +2835,9 @@ window.save=async()=>{
     show("أضف صورة واحدة على الأقل للمنتج.","err");return;
   }
 
+  data.updatedAt=serverTimestamp();
   const wasEditing=!!editing;
+  let freshId=editing||"";
   if(editing) {
     await updateDoc(doc(db,"products",editing),data);
     const idx=products.findIndex(x=>x.id===editing);
@@ -2572,6 +2850,7 @@ window.save=async()=>{
     // إضافة واحدة فقط مهما ضغط المستخدم على الزر بسرعة.
     data.createdAt=serverTimestamp();
     const newRef=await addDoc(collection(db,"products"),data);
+    freshId=newRef.id;
     // المنتج بلا اسم فرنسي واسمه عربي: الرابط يحتاج معرّف الوثيقة (produit-xxxxxx) الذي لا يتوفر إلا بعد الإضافة.
     const finalSlug=productSlugOf({name:data.name,name_fr:data.name_fr,id:newRef.id});
     if(finalSlug!==data.slug){ try{ await updateDoc(newRef,{slug:finalSlug}); data.slug=finalSlug; }catch(_e){} }
@@ -2585,6 +2864,7 @@ window.save=async()=>{
   // (الرئيسية + /product-category/ + /product/)، تمامًا كما يفعل الحذف. نستخدم نفس الآلية
   // المُجرَّبة أصلاً لحذف المنتجات (بها تأخير قصير يُجمّع حفظات متتالية في تشغيل واحد، ولا
   // ترمي خطأ عند الفشل) بدل الانتظار حتى الـ cron القادم (حتى 6 ساعات).
+  window.bazarQueueFresh([window.bazarFreshOpFrom(freshId,data)]);
   window.bazarRefreshSeoAfterDelete();
   if(!wasEditing) resetForm();
  }catch(e){
@@ -2613,7 +2893,11 @@ window.editProduct=id=>{
  descriptionInput.value=p.description||"";
  if(descriptionFrInput)descriptionFrInput.value=p.description_fr||"";
  // متوافق مع المنتجات القديمة (حقل hex بلون وحيد) والجديدة (حقل hexes بعدة ألوان مدموجة).
- productColors=Array.isArray(p.colors)?p.colors.filter(c=>c&&c.name).map(c=>({name:String(c.name),hexes:Array.isArray(c.hexes)?c.hexes.filter(Boolean).map(String):(c.hex?[String(c.hex)]:[])})):[];
+ productTransportInfo={ar:String((p.transportInfo&&p.transportInfo.ar)||""),fr:String((p.transportInfo&&p.transportInfo.fr)||"")};
+  setTimeout(renderTransportInfoEditor,0);
+  productAddons=Array.isArray(p.addons)?p.addons.filter(x=>x&&x.nameAr).map(x=>({id:String(x.id||newAddonId()),nameAr:String(x.nameAr),nameFr:String(x.nameFr||""),price:Number(x.price)||0})):[];
+  setTimeout(renderAddonsEditor,0);
+  productColors=Array.isArray(p.colors)?p.colors.filter(c=>c&&c.name).map(c=>({name:String(c.name),hexes:Array.isArray(c.hexes)?c.hexes.filter(Boolean).map(String):(c.hex?[String(c.hex)]:[])})):[];
  productSizes=Array.isArray(p.sizes)?p.sizes.filter(Boolean).map(String):[];
  productShoeSizes=Array.isArray(p.shoeSizes)?p.shoeSizes.filter(Boolean).map(String):[];
  renderColorChips();renderClothingSizeChips();renderShoeSizeChips();
@@ -2623,7 +2907,7 @@ window.editProduct=id=>{
  setMultiSelectValue(shippingHomeSelect,p.shippingHome||"");
  setMultiSelectValue(shippingOfficeSelect,p.shippingOffice||"");
  // منتجات قديمة بدون طريقة توصيل محفوظة: نخمّن الطريقة من البيانات الموجودة حتى لا تتعطل عند التعديل.
- setDeliveryMethod(p.deliveryMethod||((!p.shippingHome&&p.shippingOffice)?"office":"home"),p.specialOfficePrice===true);
+ setDeliveryMethod(p.deliveryMethod||((!p.shippingHome&&p.shippingOffice)?"office":"home"));
  document.getElementById("backToProductsBtn")?.classList.remove("hidden");
  try{sessionStorage.setItem("bazarAdminView","product");sessionStorage.setItem("bazarEditingProduct",id);}catch(e){}
  showView("product",document.querySelector('.nav-item[data-view="product"]'),false);
@@ -2645,6 +2929,7 @@ window.toggleProductPublish=async id=>{
     p.published=next; render(); updateStats();
     show(next?"تم نشر المنتج في المتجر ✅":"تم إيقاف نشر المنتج ✅","ok");
     // نشر/إخفاء منتج يُغيّر أيضًا صفحات SEO الثابتة (نفس منطق التعليق أعلاه في حفظ المنتج).
+    window.bazarQueueFresh([window.bazarFreshOpFrom(id,p)]);
     window.bazarRefreshSeoAfterDelete();
   }catch(e){show("تعذر تغيير حالة النشر: "+(e.message||"خطأ غير معروف"),"err");}
 };
@@ -2657,6 +2942,7 @@ window.removeProduct=async id=>{
    render();
    updateStats();
    show("تم الحذف ✅","ok");
+   window.bazarQueueFresh([{op:"remove",id:String(id)}]);
    window.bazarRefreshSeoAfterDelete();
  }catch(e){show("تعذر الحذف.","err")}
 };
@@ -2722,3 +3008,37 @@ function esc(v){return String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").
 // داخل onclick="...('...')" حتى لو احتوت القيمة على ' أو \.
 function escJs(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("\\","\\\\").replaceAll("'","\\'")}
 
+// إعادة رسم محرر الإضافات عند تغيير طريقة التوصيل
+(function(){
+  const _u=window.updateDeliveryMethodUI;
+  if(typeof _u==="function"){
+    window.updateDeliveryMethodUI=function(){ _u.apply(this,arguments); try{ renderAddonsEditor(); }catch(e){} };
+  }
+})();
+
+// نص توضيحي مختلف لشركة Transport خاص (الخانة الفارغة = اتصال، لا = غير متوفر)
+(function(){
+  const _u2=window.updateDeliveryMethodUI;
+  if(typeof _u2!=="function") return;
+  window.updateDeliveryMethodUI=function(){
+    _u2.apply(this,arguments);
+    try{
+      const box=document.getElementById("deliveryMethodCarrierFields");
+      const hint=box&&box.querySelector("small");
+      if(hint){
+        if(!hint.dataset.orig) hint.dataset.orig=hint.textContent;
+        hint.textContent = currentDeliveryMethod()==="transport"
+          ? "🚐 Transport خاص: السعر يُحدَّد حسب الولاية من جدول «أسعار التوصيل ← Transport خاص». الخانة الفارغة تعني أن الزبون يُتصل به لتحديد السعر."
+          : hint.dataset.orig;
+      }
+    }catch(e){}
+  };
+})();
+
+// إظهار محرر الضمان والوثائق عند اختيار Transport خاص
+(function(){
+  const _u3=window.updateDeliveryMethodUI;
+  if(typeof _u3==="function"){
+    window.updateDeliveryMethodUI=function(){ _u3.apply(this,arguments); try{ renderTransportInfoEditor(); }catch(e){} };
+  }
+})();
