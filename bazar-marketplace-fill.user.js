@@ -1,196 +1,357 @@
 // ==UserScript==
 // @name         Bazar Dzair - تعبئة Marketplace
 // @namespace    bazar-dzair
-// @version      2.3
-// @description  يملأ العنوان والسعر والوصف فقط في Marketplace. الصور تُضاف يدويًا (لا رفع تلقائي).
+// @version      3.0
+// @description  يملأ الفئة والحالة والعلامة والعنوان والسعر (0) والموقع والوصف في Marketplace. الباقي يدويًا.
 // @match        https://*.facebook.com/*
 // @match        https://bazar-dzair.github.io/*
 // @run-at       document-start
-// @grant        none
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_deleteValue
+// @grant        unsafeWindow
 // @updateURL    https://bazar-dzair.github.io/bazar-marketplace-fill.user.js
 // @downloadURL  https://bazar-dzair.github.io/bazar-marketplace-fill.user.js
 // ==/UserScript==
 (function () {
   "use strict";
-  var KEY = "bdmp2_data", FILLED = "bdmp2_filled", VER = "2.3";
+  var VER = "3.0", KEY = "bdmp3_data";
 
-  // علامة تخبر لوحة التحكم أن السكربت مثبّت (لا يفعل شيئًا آخر هناك)
-  if (location.hostname.indexOf("facebook.com") === -1) {
-    var mark = function () { try { document.documentElement.setAttribute("data-bdmp", VER); return true; } catch (e) { return false; } };
-    if (!mark()) document.addEventListener("DOMContentLoaded", mark);
-    return;
+  /* ===== القيم الثابتة (عدّلها هنا فقط عند الحاجة) ===== */
+  var CFG = {
+    category: "أدوات",
+    condition: "جديد",
+    price: "0",
+    location: "باب الزوار",
+    locationAliases: ["باب الزوار", "باب زوار", "باب الزوّار", "bab ezzouar", "bab ezouar", "bab-ezzouar"],
+    locationSearchAlt: "Bab Ezzouar",
+    brandFallback: "Bazar Dzair"
+  };
+
+  var W = (typeof unsafeWindow !== "undefined" && unsafeWindow) || window;
+
+  /* ===== تخزين البيانات: GM (مشترك بين كل النطاقات) + localStorage احتياطًا ===== */
+  var hasGM = typeof GM_getValue === "function" && typeof GM_setValue === "function";
+  function store(d) {
+    var s = JSON.stringify({ t: Date.now(), d: d });
+    if (hasGM) { try { GM_setValue(KEY, s); } catch (e) {} }
+    try { localStorage.setItem(KEY, s); } catch (e) {}
   }
-
-  var curT = 0;
-  function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
-  function clearAll() { lsDel(KEY); }
-  function load() {
+  function wipe() {
+    if (hasGM && typeof GM_deleteValue === "function") { try { GM_deleteValue(KEY); } catch (e) {} }
+    try { localStorage.removeItem(KEY); } catch (e) {}
+  }
+  function read() {
+    var raw = null;
+    if (hasGM) { try { raw = GM_getValue(KEY, null); } catch (e) {} }
+    if (!raw) { try { raw = localStorage.getItem(KEY); } catch (e) {} }
+    if (!raw || typeof raw !== "string") return null;
     try {
-      var raw = ls(KEY);
-      if (!raw) return null;
       var o = JSON.parse(raw);
-      if (Date.now() - o.t > 15 * 60 * 1000) { clearAll(); return null; }
-      curT = o.t;
-      return o.d;
+      if (!o || !o.d || Date.now() - o.t > 15 * 60 * 1000) { wipe(); return null; }
+      return o;
     } catch (e) { return null; }
   }
 
-  // استلام البيانات من رابط لوحة التحكم
+  /* ===== على لوحة التحكم: علامة التثبيت + استلام البيانات ===== */
+  if (location.hostname.indexOf("facebook.com") === -1) {
+    var mark = function () {
+      try { document.documentElement.setAttribute("data-bdmp", VER); return true; } catch (e) { return false; }
+    };
+    if (!mark()) document.addEventListener("DOMContentLoaded", mark);
+    window.addEventListener("message", function (ev) {
+      try {
+        if (ev.origin !== location.origin || !ev.data || typeof ev.data.bdmp3 !== "string") return;
+        store(JSON.parse(ev.data.bdmp3));
+      } catch (e) {}
+    });
+    return;
+  }
+
+  /* ===== على Facebook: الاستلام الاحتياطي من رابط الصفحة ===== */
   try {
-    var m = location.hash.match(/bdmp2=([^&]+)/);
+    var m = location.hash.match(/bdmp[23]=([^&]+)/);
     if (m) {
       var json = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));
-      lsDel(FILLED);
-      lsSet(KEY, JSON.stringify({ t: Date.now(), d: JSON.parse(json) }));
+      store(JSON.parse(json));
       history.replaceState(null, "", location.pathname + location.search);
     }
   } catch (e) {}
 
-  /* ---------- أدوات ---------- */
+  /* ===== أدوات ===== */
+  function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
   function visible(e) {
-    if (!e || e.disabled || e.type === "hidden") return false;
+    if (!e || e.disabled) return false;
     var r = e.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   }
   function digits(s) { return String(s || "").replace(/[^\d]/g, ""); }
-  function norm(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
-
-  // يضبط القيمة بالطريقة التي يلتقطها React ويرمي الأحداث الصحيحة
-  function setVal(el, v) {
-    var proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    var setter = Object.getOwnPropertyDescriptor(proto, "value").set;
+  // تطبيع النص (عربي/لاتيني) للمقارنة
+  function nz(s) {
+    return String(s || "").toLowerCase()
+      .replace(/[ً-ٰٟـ]/g, "")
+      .replace(/[أإآ]/g, "ا").replace(/ى/g, "ي")
+      .replace(/\s+/g, " ").trim();
+  }
+  function ev(name, extra) {
+    try {
+      var C = name === "input" && W.InputEvent ? W.InputEvent : W.Event;
+      return new C(name, extra);
+    } catch (e) { return new Event(name, { bubbles: true }); }
+  }
+  function fire(el, names) {
+    names.forEach(function (n) { el.dispatchEvent(ev(n, { bubbles: true })); });
+  }
+  // يضبط القيمة بالطريقة التي يلتقطها React
+  function setNative(el, v) {
+    var P = el.tagName === "TEXTAREA" ? W.HTMLTextAreaElement : el.tagName === "SELECT" ? W.HTMLSelectElement : W.HTMLInputElement;
+    var d = Object.getOwnPropertyDescriptor(P.prototype, "value");
     try { el.focus({ preventScroll: true }); } catch (e) {}
-    setter.call(el, v);
-    var ev;
-    try { ev = new InputEvent("input", { bubbles: true, inputType: "insertText", data: v }); }
-    catch (e) { ev = new Event("input", { bubbles: true }); }
-    el.dispatchEvent(ev);
-    el.dispatchEvent(new Event("change", { bubbles: true }));
+    if (d && d.set) d.set.call(el, v); else el.value = v;
+    fire(el, ["input", "change"]);
+  }
+  function tap(el) {
+    try {
+      ["pointerdown", "mousedown", "pointerup", "mouseup"].forEach(function (n) {
+        try { el.dispatchEvent(new W.MouseEvent(n, { bubbles: true, cancelable: true, view: W })); } catch (e) {}
+      });
+      el.click();
+    } catch (e) {}
   }
 
-  // نص العنوان الظاهر للحقل: aria-label / placeholder / label / أقرب حاوية قصيرة النص
+  // نص العنوان الظاهر للحقل (بدون خيارات القوائم)
+  function ownText(node) {
+    var c = node.cloneNode(true);
+    qa("select,option,textarea,script,style,input", c).forEach(function (x) { x.remove(); });
+    return (c.textContent || "").replace(/\s+/g, " ").trim();
+  }
   function labelOf(e) {
     var t = (e.getAttribute("aria-label") || "") + " " + (e.getAttribute("placeholder") || "");
     var lab = e.closest("label");
-    if (lab) t += " " + lab.innerText;
-    if (e.id) { var f = document.querySelector('label[for="' + e.id + '"]'); if (f) t += " " + f.innerText; }
+    if (lab) t += " " + ownText(lab);
+    if (e.id) { var f = document.querySelector('label[for="' + e.id + '"]'); if (f) t += " " + ownText(f); }
     var p = e.parentElement;
     for (var i = 0; i < 4 && p; i++, p = p.parentElement) {
-      var tx = p.innerText || "";
+      var tx = ownText(p);
       if (tx && tx.length < 70) { t += " " + tx; break; }
     }
-    return t.toLowerCase();
+    return nz(t);
   }
   var RE = {
-    title: /ماذا تبيع|العنوان|\btitle\b|titre|what are you selling|quoi vendez/i,
-    price: /السعر|\bprice\b|prix|\(da\)/i,
-    description: /الوصف|description/i
+    title: /ماذا تبيع|العنوان|\btitle\b|titre|what are you selling|quoi vendez/,
+    price: /السعر|\bprice\b|prix|\(da\)/,
+    brand: /العلامه التجاريه|العلامة التجارية|العلامه|\bbrand\b|marque/,
+    description: /الوصف|description/,
+    location: /الموقع|\blocation\b|emplacement|localisation/,
+    category: /الفئه|الفئة|\bcategory\b|categorie|catégorie/,
+    condition: /الحاله|الحالة|\bcondition\b|\betat\b|état/
   };
-  function fields() {
-    return Array.prototype.slice.call(document.querySelectorAll("input,textarea")).filter(function (e) {
-      if (!visible(e)) return false;
-      if (e.tagName === "INPUT" && ["text", "number", "tel", ""].indexOf(e.type || "") === -1) return false;
-      return !e.readOnly;
-    });
+  function isTextInput(e) {
+    return e.tagName === "TEXTAREA" || (e.tagName === "INPUT" && ["text", "number", "tel", "search", ""].indexOf(e.type || "") !== -1);
   }
-  var used = [];
-  function pick(kind, list, tag) {
-    var c = list.filter(function (e) { return used.indexOf(e) === -1 && (!tag || e.tagName === tag); });
-    var hit = c.find(function (e) { return RE[kind].test(labelOf(e)); });
-    return hit || null;
+  // يجد الحقل النصي الذي عنوانه يطابق النوع (ويستثني ما استُخدم لأنواع أخرى)
+  function findText(kind, tag, allowReadonly) {
+    var list = qa("input,textarea").filter(function (e) {
+      return visible(e) && isTextInput(e) && (allowReadonly || !e.readOnly) && (!tag || e.tagName === tag);
+    });
+    return list.filter(function (e) { return RE[kind].test(labelOf(e)); })[0] || null;
+  }
+  function findSelect(kind) {
+    return qa("select").filter(function (e) { return visible(e) && RE[kind].test(labelOf(e)); })[0] || null;
+  }
+  function findCombo(kind) {
+    return qa('[role="combobox"],[aria-haspopup="listbox"],[aria-haspopup="true"]').filter(function (e) {
+      return visible(e) && e.tagName !== "INPUT" && RE[kind].test(labelOf(e));
+    })[0] || null;
   }
 
-  /* ---------- الواجهة ---------- */
-  var bar = null, barMsg = null, barBtns = null;
+  /* ===== مطابقة الخيارات ===== */
+  function isTarget(kind, text) {
+    var t = nz(text);
+    if (kind === "category") return t === "ادوات" || t === "tools" || t === "outils";
+    if (kind === "condition") return t === "جديد" || t === "new" || t === "neuf";
+    return false;
+  }
+  function hasLoc(text) {
+    var t = nz(text);
+    return CFG.locationAliases.some(function (a) { return t.indexOf(nz(a)) !== -1; });
+  }
+  function visibleOptions() {
+    return qa('[role="option"],[role="listbox"] li,[role="menuitem"],[role="menuitemradio"]').filter(visible);
+  }
+
+  /* ===== الواجهة ===== */
+  var bar = null, barMsg = null, hideT = null, dismissed = false;
   function ui() {
     if (bar && document.documentElement.contains(bar)) return bar;
     bar = document.createElement("div");
     bar.id = "bdmp-banner";
-    bar.style.cssText = "position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);width:92%;max-width:420px;background:#182536;color:#fff;padding:10px 12px;opacity:.97;border-radius:14px;font:14px/1.6 sans-serif;direction:rtl;box-shadow:0 8px 28px rgba(0,0,0,.35)";
+    bar.style.cssText = "position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);width:92%;max-width:420px;background:#182536;color:#fff;padding:10px 12px;opacity:.97;border-radius:14px;font:14px/1.6 sans-serif;direction:rtl;box-shadow:0 8px 28px rgba(0,0,0,.35);pointer-events:auto";
     barMsg = document.createElement("div");
-    barBtns = document.createElement("div");
-    barBtns.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
+    barMsg.style.cssText = "padding-left:26px";
     var x = document.createElement("button");
     x.textContent = "✕";
     x.setAttribute("aria-label", "إغلاق");
     x.style.cssText = "position:absolute;left:8px;top:6px;background:none;border:0;color:#fff;font-size:16px;padding:4px 8px";
-    x.onclick = function () { finished = true; bar.remove(); clearAll(); };
-    bar.appendChild(x); bar.appendChild(barMsg); bar.appendChild(barBtns);
+    x.onclick = function () { dismissed = true; bar.remove(); wipe(); };
+    bar.appendChild(x); bar.appendChild(barMsg);
     (document.body || document.documentElement).appendChild(bar);
     return bar;
   }
-  var hideT = null;
-  function hideLater(ms) {
-    clearTimeout(hideT);
-    hideT = setTimeout(function () { if (bar && bar.parentNode) bar.remove(); }, ms);
-  }
-  function say(text, buttons) {
-    clearTimeout(hideT); ui(); barMsg.textContent = text; barBtns.innerHTML = "";
-    (buttons || []).forEach(function (b) {
-      var el = document.createElement("button");
-      el.textContent = b[0];
-      el.style.cssText = "background:#1877f2;color:#fff;border:0;border-radius:10px;padding:9px 12px;font:600 13px sans-serif";
-      el.onclick = b[1];
-      barBtns.appendChild(el);
-    });
+  function say(text, hideMs) {
+    if (dismissed) return;
+    clearTimeout(hideT); ui(); barMsg.textContent = text;
+    if (hideMs) hideT = setTimeout(function () { if (bar && bar.parentNode) bar.remove(); }, hideMs);
   }
 
-  /* ---------- التعبئة ---------- */
-  var ok = { title: false, price: false, description: false };
-  var started = Date.now(), notified = false, noData = false, finished = false;
-  var timer = setInterval(function () {
-    var age = Date.now() - started;
-    if (age > 120000) { clearInterval(timer); return; }
-    if (!/\/marketplace\/(create|selling|you)/.test(location.pathname)) return;
-    var d = load();
-    if (!d) {
-      // لا تُعرض رسالة «لم تصل البيانات» إذا اكتملت التعبئة سابقًا أو أُغلق الشريط
-      if (!noData && !finished && age > 8000) { noData = true; say("لم تصل بيانات المنتج. ارجع للوحة التحكم واضغط «نشر» مرة أخرى.", []); }
+  /* ===== التعبئة ===== */
+  var LABELS = {
+    category: "الفئة", condition: "الحالة", brand: "العلامة التجارية", title: "العنوان",
+    price: "السعر", location: "الموقع", description: "الوصف"
+  };
+  var ORDER = ["category", "condition", "brand", "title", "price", "location", "description"];
+  var st = null; // حالة الزيارة الحالية لصفحة إنشاء الإعلان
+
+  function newState() {
+    return { start: Date.now(), done: {}, tries: {}, finished: false, noDataShown: false, dataT: 0, locTapAt: 0, locAltUsed: false, locTypedAt: 0 };
+  }
+
+  // حقول نصية بسيطة: عنوان/علامة/سعر/وصف
+  function fillText(kind, want) {
+    var el = findText(kind, kind === "description" ? "TEXTAREA" : null);
+    if (!el && kind === "description") {
+      // احتياط: أول textarea ظاهر
+      el = qa("textarea").filter(function (e) { return visible(e) && !e.readOnly; })[0] || null;
+    }
+    if (!el) return;
+    var cur = kind === "price" ? digits(el.value) : el.value.replace(/\s+/g, " ").trim();
+    var w = kind === "price" ? digits(want) : String(want).replace(/\s+/g, " ").trim();
+    if (cur === w) { st.done[kind] = true; return; }
+    if ((st.tries[kind] = (st.tries[kind] || 0) + 1) > 6) { st.done[kind] = false; st.gaveUp = st.gaveUp || {}; st.gaveUp[kind] = true; return; }
+    setNative(el, String(want));
+  }
+
+  // قوائم (select أصلي أو قائمة مخصصة)
+  function fillChoice(kind) {
+    var sel = findSelect(kind);
+    if (sel) {
+      var opts = Array.prototype.slice.call(sel.options);
+      var cur = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+      if (cur && isTarget(kind, cur.textContent)) { st.done[kind] = true; return; }
+      var hit = opts.filter(function (o) { return isTarget(kind, o.textContent); })[0];
+      if (!hit) return; // الخيارات لم تُحمَّل بعد
+      if ((st.tries[kind] = (st.tries[kind] || 0) + 1) > 6) { st.gaveUp = st.gaveUp || {}; st.gaveUp[kind] = true; return; }
+      setNative(sel, hit.value);
       return;
     }
-
-    if (ls(FILLED) !== String(curT)) {
-      used = [];
-      var list = fields();
-      var vals = { title: d.title, price: digits(d.price) || "0", description: d.description };
-      var els = {
-        price: pick("price", list, "INPUT"),
-        title: null, description: null
-      };
-      if (els.price) used.push(els.price);
-      els.title = pick("title", list);
-      if (els.title) used.push(els.title);
-      els.description = pick("description", list, "TEXTAREA") || (list.filter(function (e) { return e.tagName === "TEXTAREA" && used.indexOf(e) === -1; })[0] || null);
-      // احتياط بعد 4 ثوانٍ: السعر = حقل رقمي قيمته أرقام فقط (مثل 0)
-      if (!els.price && age > 4000) {
-        els.price = list.filter(function (e) { return e.tagName === "INPUT" && used.indexOf(e) === -1 && e !== els.title && /^[\d,\s.]*$/.test(e.value); })[0] || null;
+    var combo = findCombo(kind);
+    if (combo) {
+      if (isTarget(kind, combo.textContent)) { st.done[kind] = true; return; }
+      var o = visibleOptions().filter(function (x) { return isTarget(kind, x.textContent); })[0];
+      if (o) {
+        if ((st.tries[kind] = (st.tries[kind] || 0) + 1) > 6) { st.gaveUp = st.gaveUp || {}; st.gaveUp[kind] = true; return; }
+        tap(o);
+        return;
       }
-      ["title", "price", "description"].forEach(function (k) {
-        var el = els[k];
-        if (!el) return;
-        var cur = k === "price" ? digits(el.value) : norm(el.value);
-        var want = k === "price" ? vals.price : norm(vals[k]);
-        if (cur === want) { ok[k] = true; return; }
-        ok[k] = false;
-        setVal(el, vals[k]);
-      });
-      var n = (ok.title ? 1 : 0) + (ok.price ? 1 : 0) + (ok.description ? 1 : 0);
-      if (n === 3) {
-        lsSet(FILLED, String(curT));
-        try { document.activeElement && document.activeElement.blur(); } catch (e) {}
-      } else if (age > 15000 && !notified) {
-        notified = true;
-        say("تمت تعبئة " + n + " من 3 حقول. أكمل الناقص يدويًا (تأكد أنك في صفحة «عنصر للبيع»).");
-      }
+      if (Date.now() - (st["tap_" + kind] || 0) > 2500) { st["tap_" + kind] = Date.now(); tap(combo); }
+      return;
     }
+    // حقل نصي يشبه القائمة (للقراءة فقط)، الفئة/الحالة تُعرض كقيمة جاهزة
+    var ro = findText(kind, null, true);
+    if (ro && isTarget(kind, ro.value)) st.done[kind] = true;
+  }
 
-    if (ls(FILLED) === String(curT) && !finished) {
-      finished = true;
-      say("تمت تعبئة العنوان والسعر والوصف ✅ أضف الصور يدويًا، ثم اختر الفئة وانشر.");
-      hideLater(10000);
-      clearAll();
+  // الموقع: حقل اقتراحات
+  function fillLocation() {
+    var el = findText("location", null, true);
+    var combo = el ? null : findCombo("location");
+    var ctl = el || combo;
+    if (!ctl) return;
+    var curTxt = el ? el.value : combo.textContent;
+    if (hasLoc(curTxt)) { st.done.location = true; return; }
+
+    // 1) اضغط على اقتراح مطابق إن ظهر
+    var o = visibleOptions().filter(function (x) { return hasLoc(x.textContent); })[0];
+    if (o) {
+      if ((st.tries.locClick = (st.tries.locClick || 0) + 1) > 6) { st.gaveUp = st.gaveUp || {}; st.gaveUp.location = true; return; }
+      tap(o);
+      return;
     }
-  }, 800);
+    // 2) اكتب اسم المكان في حقل البحث
+    var box = null;
+    if (el && !el.readOnly) box = el;
+    else {
+      box = qa('[role="dialog"] input,[role="search"] input,input[type="search"]').filter(function (x) {
+        return visible(x) && !x.readOnly && x !== el;
+      })[0] || null;
+      if (!box && Date.now() - st.locTapAt > 2500) { st.locTapAt = Date.now(); tap(ctl); }
+    }
+    if (!box) return;
+    var want = st.locAltUsed ? CFG.locationSearchAlt : CFG.location;
+    if (nz(box.value) !== nz(want)) {
+      if ((st.tries.locType = (st.tries.locType || 0) + 1) > 8) { st.gaveUp = st.gaveUp || {}; st.gaveUp.location = true; return; }
+      st.locTypedAt = Date.now();
+      setNative(box, want);
+    } else if (!st.locAltUsed && Date.now() - st.locTypedAt > 6000) {
+      st.locAltUsed = true; // لم تظهر اقتراحات بالعربية: جرّب الاسم اللاتيني مرة واحدة
+    }
+  }
+
+  function summarize(timeout) {
+    var ok = [], bad = [];
+    ORDER.forEach(function (k) { (st.done[k] ? ok : bad).push(LABELS[k]); });
+    if (!bad.length) {
+      say("تمت تعبئة: " + ok.join("، ") + " ✅ اختر الباقي يدويًا (الصور...) ثم انشر.", 14000);
+    } else {
+      say("تمت تعبئة: " + (ok.join("، ") || "—") + ". تعذّرت: " + bad.join("، ") + " — أكملها يدويًا.", 20000);
+    }
+    st.finished = true;
+    wipe();
+  }
+
+  function tick() {
+    var onForm = /\/marketplace\/(create|selling|you)/.test(location.pathname);
+    if (!onForm) { st = null; return; }
+    if (!st) st = newState();
+    if (st.finished) return;
+    var age = Date.now() - st.start;
+    if (age > 100000) { st.finished = true; return; }
+
+    var o = read();
+    if (!o) {
+      if (!st.noDataShown && age > 8000) {
+        st.noDataShown = true;
+        say("لم تصل بيانات المنتج. ارجع للوحة التحكم واضغط «نشر» مرة أخرى (تأكد أن السكربت v" + VER + " مثبّت).");
+      }
+      return;
+    }
+    if (st.noDataShown) { st.noDataShown = false; if (bar && bar.parentNode) bar.remove(); }
+    var d = o.d;
+    if (!st.dataT) st.dataT = Date.now();
+
+    var brand = String(d.brand || "").trim() || CFG.brandFallback;
+    var jobs = {
+      category: function () { fillChoice("category"); },
+      condition: function () { fillChoice("condition"); },
+      brand: function () { fillText("brand", brand); },
+      title: function () { fillText("title", String(d.title || "")); },
+      price: function () { fillText("price", digits(d.price) || CFG.price); },
+      location: function () { fillLocation(); },
+      description: function () { fillText("description", String(d.description || "")); }
+    };
+    ORDER.forEach(function (k) {
+      if (st.done[k] || (st.gaveUp && st.gaveUp[k])) return;
+      try { jobs[k](); } catch (e) {}
+    });
+
+    var all = ORDER.every(function (k) { return st.done[k]; });
+    var settled = ORDER.every(function (k) { return st.done[k] || (st.gaveUp && st.gaveUp[k]); });
+    var waited = Date.now() - st.dataT > 45000;
+    if (all || settled || waited) {
+      try { document.activeElement && document.activeElement.blur(); } catch (e) {}
+      summarize(!all);
+    }
+  }
+
+  setInterval(function () { try { tick(); } catch (e) {} }, 800);
 })();
