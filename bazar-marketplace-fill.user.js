@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bazar Dzair - تعبئة Marketplace
 // @namespace    bazar-dzair
-// @version      4.0
+// @version      4.1
 // @description  يملأ الفئة والحالة والعلامة والعنوان والسعر (0) والموقع والوصف في Marketplace. الباقي يدويًا.
 // @match        https://*.facebook.com/*
 // @match        https://bazar-dzair.github.io/*
@@ -15,7 +15,7 @@
 // ==/UserScript==
 (function () {
   "use strict";
-  var VER = "4.0", KEY = "bdmp4_data";
+  var VER = "4.1", KEY = "bdmp4_data";
 
   /* ===== القيم الثابتة (عدّلها هنا فقط عند الحاجة) ===== */
   var CFG = {
@@ -189,10 +189,45 @@
   function findSelect(kind) {
     return qa("select").filter(function (e) { return visible(e) && RE[kind].test(labelOf(e)); })[0] || null;
   }
+  // عنوان صارم للقوائم المخصصة: لا يصعد لعناصر الأب الكبيرة حتى لا نخلط بين الحقول
+  var EXCL = /التوفر|availab|disponib|الشحن|shipping|livraison|اخفاء|hide|التعليق|comment|الاصدقاء|friends/;
+  function strictLabel(e) {
+    var t = e.getAttribute("aria-label") || "";
+    var ids = e.getAttribute("aria-labelledby");
+    if (ids) ids.split(/\s+/).forEach(function (i) { var n = document.getElementById(i); if (n) t += " " + ownText(n); });
+    var lab = e.closest("label");
+    if (lab) t += " " + ownText(lab).slice(0, 60);
+    var p = e, hops = 0;
+    while (p && hops < 3) {
+      var sib = p.previousElementSibling;
+      if (sib) { var tx = ownText(sib); if (tx && tx.length < 40) { t += " " + tx; break; } }
+      p = p.parentElement; hops++;
+    }
+    return nz(t);
+  }
   function findCombo(kind) {
     return qa('[role="combobox"],[aria-haspopup="listbox"],[aria-haspopup="true"]').filter(function (e) {
-      return visible(e) && e.tagName !== "INPUT" && RE[kind].test(labelOf(e));
+      if (!visible(e) || e.tagName === "INPUT") return false;
+      var l = strictLabel(e);
+      return RE[kind].test(l) && !EXCL.test(l);
     })[0] || null;
+  }
+  // هل توجد نافذة/قائمة منبثقة مفتوحة لا نملكها (مثل التوفّر أو إضافة صور)؟
+  function foreignDialog() {
+    return qa('[role="dialog"],[role="listbox"],[aria-modal="true"]').some(function (d) {
+      return visible(d) && !(bar && bar.contains(d));
+    });
+  }
+  // نقرة محدودة: لا أكثر من مرتين لكل حقل، وليس أثناء وجود نافذة أخرى
+  function safeTap(key, el) {
+    st.tapN = st.tapN || {};
+    if ((st.tapN[key] || 0) >= 2) return false;
+    if (Date.now() - (st["tapT_" + key] || 0) < 2500) return false;
+    if (foreignDialog()) return false;
+    st.tapN[key] = (st.tapN[key] || 0) + 1;
+    st["tapT_" + key] = Date.now();
+    tap(el);
+    return true;
   }
 
   /* ===== مطابقة الخيارات ===== */
@@ -315,7 +350,7 @@
         tap(o);
         return;
       }
-      if (Date.now() - (st["tap_" + kind] || 0) > 2500) { st["tap_" + kind] = Date.now(); tap(combo); }
+      safeTap("c_" + kind, combo);
       return;
     }
     // حقل نصي يشبه القائمة (للقراءة فقط)، الفئة/الحالة تُعرض كقيمة جاهزة
@@ -346,7 +381,7 @@
       box = qa('[role="dialog"] input,[role="search"] input,input[type="search"]').filter(function (x) {
         return visible(x) && !x.readOnly && x !== el;
       })[0] || null;
-      if (!box && Date.now() - st.locTapAt > 2500) { st.locTapAt = Date.now(); tap(ctl); }
+      if (!box) safeTap("loc", ctl);
     }
     if (!box) return;
     var want = st.locAltUsed ? CFG.locationSearchAlt : CFG.location;
@@ -371,15 +406,26 @@
     wipe();
   }
 
+  // أي لمسة حقيقية من المستخدم بعد بدء التعبئة توقف السكربت فورًا حتى لا يعرقل رفع الصور
+  var userTook = false;
+  ["touchstart", "pointerdown", "keydown"].forEach(function (n) {
+    document.addEventListener(n, function (e) {
+      if (e && e.isTrusted && st && st.dataT && Date.now() - st.dataT > 1500) userTook = true;
+    }, true);
+  });
+  var lastStamp = 0;
+
   function tick() {
     var onForm = /\/marketplace\/(create|selling|you)/.test(location.pathname);
-    if (!onForm) { st = null; return; }
+    if (!onForm) return;
+    var o = read();
+    // بيانات جديدة بعد انتهاء عملية سابقة = عملية جديدة
+    if (o && st && st.finished && o.t !== lastStamp) { st = null; userTook = false; }
     if (!st) st = newState();
     if (st.finished) return;
     var age = Date.now() - st.start;
-    if (age > 100000) { st.finished = true; return; }
+    if (age > 100000) { st.finished = true; wipe(); return; }
 
-    var o = read();
     if (!o) {
       if (!st.noDataShown && age > 4000) {
         st.noDataShown = true;
@@ -391,7 +437,11 @@
     if (st.noDataShown) { st.noDataShown = false; if (pasteWrap && pasteWrap.parentNode) pasteWrap.remove(); say("تم استلام البيانات، جارٍ التعبئة…"); }
     var d = o.d;
     if (!st.dataT) st.dataT = Date.now();
+    lastStamp = o.t;
 
+    if (userTook) { summarize(true); return; }
+
+    var since = Date.now() - st.dataT;
     var brand = String(d.brand || "").trim() || CFG.brandFallback;
     var jobs = {
       category: function () { fillChoice("category"); },
@@ -406,11 +456,14 @@
       if (st.done[k] || (st.gaveUp && st.gaveUp[k])) return;
       try { jobs[k](); } catch (e) {}
     });
+    // حقول قد لا توجد في هذه الصفحة: نتوقف عنها بعد 10 ثوانٍ، والموقع بعد 25
+    st.gaveUp = st.gaveUp || {};
+    if (since > 10000) ["category", "condition", "brand"].forEach(function (k) { if (!st.done[k]) st.gaveUp[k] = true; });
+    if (since > 25000 && !st.done.location) st.gaveUp.location = true;
 
     var all = ORDER.every(function (k) { return st.done[k]; });
-    var settled = ORDER.every(function (k) { return st.done[k] || (st.gaveUp && st.gaveUp[k]); });
-    var waited = Date.now() - st.dataT > 45000;
-    if (all || settled || waited) {
+    var settled = ORDER.every(function (k) { return st.done[k] || st.gaveUp[k]; });
+    if (all || settled || since > 40000) {
       try { document.activeElement && document.activeElement.blur(); } catch (e) {}
       summarize(!all);
     }
