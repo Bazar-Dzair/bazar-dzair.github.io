@@ -589,3 +589,5 @@ button,input,select,textarea{font-family:inherit}
   .dash-quick{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 /* ===== نهاية Admin Design v2 ===== */
+
+.icon-action-btn.mp-icon{background:#eaf2ff;border-color:#c9ddff;color:#1877f2}
