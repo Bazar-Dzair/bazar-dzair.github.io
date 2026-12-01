@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bazar Dzair - تحميل الصور (مساعد)
 // @namespace    bazar-dzair
-// @version      2.0
+// @version      2.1
 // @description  يحمّل صور المنتج ويسلّمها لسكربت تعبئة Marketplace
 // @match        https://*.facebook.com/*
 // @run-at       document-start

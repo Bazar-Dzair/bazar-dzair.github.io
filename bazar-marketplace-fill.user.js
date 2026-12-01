@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Bazar Dzair - تعبئة Marketplace
 // @namespace    bazar-dzair
-// @version      2.0
-// @description  يملأ العنوان والسعر والوصف في Marketplace ويرفع الصور بزر مستقل (يحتاج سكربت الصور المساعد)
+// @version      2.1
+// @description  يملأ العنوان والسعر والوصف في Marketplace ويوفّر زر حفظ الصور للرفع اليدوي (يحتاج سكربت الصور المساعد)
 // @match        https://*.facebook.com/*
 // @match        https://bazar-dzair.github.io/*
 // @run-at       document-start
@@ -10,7 +10,7 @@
 // ==/UserScript==
 (function () {
   "use strict";
-  var KEY = "bdmp_data", IMG = "bdmp_imgs", FILLED = "bdmp_filled", VER = "2.0";
+  var KEY = "bdmp_data", IMG = "bdmp_imgs", FILLED = "bdmp_filled", VER = "2.1";
 
   // علامة تخبر لوحة التحكم أن السكربت مثبّت (لا يفعل شيئًا آخر هناك)
   if (location.hostname.indexOf("facebook.com") === -1) {
@@ -105,7 +105,7 @@
     if (bar && document.documentElement.contains(bar)) return bar;
     bar = document.createElement("div");
     bar.id = "bdmp-banner";
-    bar.style.cssText = "position:fixed;z-index:2147483647;top:64px;left:50%;transform:translateX(-50%);width:92%;max-width:420px;background:#182536;color:#fff;padding:12px 14px;border-radius:14px;font:14px/1.6 sans-serif;direction:rtl;box-shadow:0 8px 28px rgba(0,0,0,.35)";
+    bar.style.cssText = "position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);width:92%;max-width:420px;background:#182536;color:#fff;padding:10px 12px;opacity:.97;border-radius:14px;font:14px/1.6 sans-serif;direction:rtl;box-shadow:0 8px 28px rgba(0,0,0,.35)";
     barMsg = document.createElement("div");
     barBtns = document.createElement("div");
     barBtns.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
@@ -113,13 +113,18 @@
     x.textContent = "✕";
     x.setAttribute("aria-label", "إغلاق");
     x.style.cssText = "position:absolute;left:8px;top:6px;background:none;border:0;color:#fff;font-size:16px;padding:4px 8px";
-    x.onclick = function () { bar.remove(); clearAll(); };
+    x.onclick = function () { finished = true; bar.remove(); clearAll(); };
     bar.appendChild(x); bar.appendChild(barMsg); bar.appendChild(barBtns);
     (document.body || document.documentElement).appendChild(bar);
     return bar;
   }
+  var hideT = null;
+  function hideLater(ms) {
+    clearTimeout(hideT);
+    hideT = setTimeout(function () { if (bar && bar.parentNode) bar.remove(); }, ms);
+  }
   function say(text, buttons) {
-    ui(); barMsg.textContent = text; barBtns.innerHTML = "";
+    clearTimeout(hideT); ui(); barMsg.textContent = text; barBtns.innerHTML = "";
     (buttons || []).forEach(function (b) {
       var el = document.createElement("button");
       el.textContent = b[0];
@@ -143,100 +148,31 @@
     for (var j = 0; j < bin.length; j++) u[j] = bin.charCodeAt(j);
     return new File([u], x.name, { type: x.type || "image/jpeg" });
   }
-  function toDT(o) {
-    var dt = new DataTransfer();
-    o.files.forEach(function (x) { dt.items.add(toFile(x)); });
-    return dt;
-  }
-  function previews() {
-    var n = Array.prototype.filter.call(document.images, function (i) { return (i.src || "").indexOf("blob:") === 0; }).length;
-    return n + document.querySelectorAll('[style*="blob:"]').length;
-  }
-  function fileInputs() {
-    return Array.prototype.slice.call(document.querySelectorAll('input[type="file"]')).filter(function (e) {
-      var a = e.getAttribute("accept") || "";
-      return !a || a.indexOf("image") > -1;
-    });
-  }
-  function feed(input, dt) {
-    input.files = dt.files;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-  var PHOTO_RE = /إضافة صور|اضافة صور|add photos|ajouter des photos/i;
-  function photoButton() {
-    var els = Array.prototype.slice.call(document.querySelectorAll("[role=button],button,label")).filter(function (e) {
-      var t = (e.textContent || "") + " " + (e.getAttribute("aria-label") || "");
-      return t.length < 60 && PHOTO_RE.test(t) && visible(e);
-    });
-    els.sort(function (a, b) { return a.textContent.length - b.textContent.length; });
-    return els[0] || null;
-  }
-  // اعتراض مؤقت جدًا (6 ثوانٍ) لنافذة اختيار الملفات ثم إزالته نهائيًا حتى لا يتعارض مع الاختيار اليدوي
-  function interceptOnce(dt, ms, done) {
-    var P = HTMLInputElement.prototype, origClick = P.click, origPick = P.showPicker, hit = false;
-    function restore() { P.click = origClick; if (origPick) P.showPicker = origPick; }
-    function handler(orig) {
-      return function () {
-        if (!hit && this.type === "file") { hit = true; try { feed(this, dt); } catch (e) {} restore(); return; }
-        return orig && orig.apply(this, arguments);
-      };
-    }
-    P.click = handler(origClick);
-    if (origPick) P.showPicker = handler(origPick);
-    setTimeout(function () { restore(); done(hit); }, ms);
-  }
-  var uploading = false;
-  function uploadPhotos() {
-    if (uploading) return;
-    var o = readImages();
-    if (!o) { say("الصور لم تصل بعد من السكربت المساعد… انتظر ثوانٍ ثم اضغط مجددًا.", [["📷 إعادة المحاولة", uploadPhotos]]); return; }
-    if (o.error) { say("تعذر تحميل الصور: " + o.error, [["💾 حفظ الصور", saveImages]]); return; }
-    uploading = true;
-    say("جارٍ رفع الصور…");
-    var dt = toDT(o), before = previews();
-    function check(cb) { setTimeout(function () { cb(previews() > before); }, 3500); }
-    function fail() {
-      uploading = false;
-      say("لم ينجح الرفع التلقائي. احفظ الصور في هاتفك ثم أضفها من زر الصور في فيسبوك.", [["💾 حفظ الصور في الهاتف", saveImages], ["📷 محاولة أخرى", uploadPhotos]]);
-    }
-    function success() { uploading = false; say("تم رفع الصور ✅ راجع الفئة ثم اضغط نشر.", []); lsDel(IMG); lsDel(KEY); }
-    // 1) تمرير الملفات مباشرة لخانة الملفات إن وُجدت
-    var inp = fileInputs()[0];
-    if (inp) { try { feed(inp, dt); } catch (e) {} }
-    check(function (good) {
-      if (good) { success(); return; }
-      // 2) نضغط زر «إضافة صور» ونعترض نافذة الاختيار لفترة قصيرة
-      var btn = photoButton();
-      if (!btn) { fail(); return; }
-      interceptOnce(dt, 6000, function () {
-        check(function (g2) { g2 ? success() : fail(); });
-      });
-      try { btn.click(); } catch (e) {}
-    });
-  }
   function saveImages() {
     var o = readImages();
-    if (!o || !o.files) { say("لا توجد صور محمّلة."); return; }
+    if (!o) { say("الصور لم تصل بعد من السكربت المساعد… انتظر ثوانٍ ثم اضغط مجددًا.", [["💾 حفظ الصور في الهاتف", saveImages]]); return; }
+    if (o.error || !o.files || !o.files.length) { say("تعذر تحميل الصور. أعد المحاولة من لوحة التحكم (زر «نشر»).", []); return; }
     o.files.forEach(function (x, i) {
       setTimeout(function () {
         var f = toFile(x), a = document.createElement("a");
         a.href = URL.createObjectURL(f); a.download = x.name; document.body.appendChild(a); a.click(); a.remove();
       }, i * 700);
     });
-    say("تم حفظ " + o.files.length + " صورة في التنزيلات. اضغط زر الصور في فيسبوك واختَرها من «التنزيلات».");
+    say("تم حفظ " + o.files.length + " صورة في التنزيلات. اضغط «إضافة صور» في فيسبوك واختَرها يدويًا.", []);
+    hideLater(12000);
   }
 
   /* ---------- التعبئة ---------- */
   var ok = { title: false, price: false, description: false };
-  var started = Date.now(), notified = false, photoOffered = false, noData = false;
+  var started = Date.now(), notified = false, photoOffered = false, noData = false, finished = false;
   var timer = setInterval(function () {
     var age = Date.now() - started;
     if (age > 120000) { clearInterval(timer); return; }
     if (!/\/marketplace\/(create|selling|you)/.test(location.pathname)) return;
     var d = load();
     if (!d) {
-      if (!noData && age > 6000) { noData = true; say("لم تصل بيانات المنتج. ارجع للوحة التحكم واضغط «نشر» مرة أخرى."); }
+      // لا تُعرض رسالة «لم تصل البيانات» إذا اكتملت التعبئة سابقًا أو أُغلق الشريط
+      if (!noData && !finished && age > 8000) { noData = true; say("لم تصل بيانات المنتج. ارجع للوحة التحكم واضغط «نشر» مرة أخرى.", []); }
       return;
     }
     var hasImgs = d.images && d.images.length;
@@ -278,8 +214,8 @@
 
     if (ls(FILLED) === String(curT) && !photoOffered) {
       photoOffered = true;
-      if (hasImgs) say("تمت تعبئة الحقول ✅ لإضافة الصور اضغط الزر ثم اختر الفئة وانشر.", [["📷 رفع الصور تلقائيًا", uploadPhotos], ["💾 حفظ الصور في الهاتف", saveImages]]);
-      else { say("تمت تعبئة الحقول ✅ أضف الصورة ثم انشر."); lsDel(KEY); }
+      if (hasImgs) { say("تمت تعبئة الحقول ✅ لإضافة الصور احفظها ثم أضفها يدويًا، واختر الفئة وانشر.", [["💾 حفظ الصور في الهاتف", saveImages]]); hideLater(40000); }
+      else { say("تمت تعبئة الحقول ✅ أضف الصورة ثم انشر."); hideLater(10000); finished = true; clearAll(); }
     }
   }, 800);
 })();
