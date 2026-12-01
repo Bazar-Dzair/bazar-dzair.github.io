@@ -2468,10 +2468,13 @@ window.bdMpAssist=function(d){
   box.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>تجهيز إعلان Marketplace</b><button type="button" data-x style="'+btn+'background:#eee">✕</button></div>'+
     '<p style="margin:0 0 10px;color:#555;font-size:13px">1) افتح Marketplace. 2) انسخ كل حقل من هنا والصقه في مكانه. 3) أضف الصور واختر الباقي ثم انشر.</p>'+
     '<button type="button" data-go style="'+btn+'background:#1877f2;color:#fff;width:100%;margin-bottom:12px">🚀 فتح Marketplace</button>'+
+    '<button type="button" data-script style="'+btn+'background:#fff4e5;color:#a35a00;width:100%;margin-bottom:6px">⚡ تفعيل التعبئة التلقائية: نسخ كود السكربت</button>'+
+    '<p style="margin:0 0 12px;color:#555;font-size:12px">مرة واحدة فقط: ثبّت إضافة Tampermonkey في Firefox (القائمة ⋮ ← الإضافات)، ثم سكربت جديد والصق الكود واحفظ. بعدها يُملأ كل شيء تلقائيًا بضغطة 📢.</p>'+
     rows.map((r,k)=>'<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span>'+r[0]+'</span><button type="button" data-c="'+k+'" style="'+btn+'background:#e7f0ff;color:#1558c0">نسخ</button></div><div data-v="'+k+'" style="background:#f3f4f6;border-radius:8px;padding:8px;max-height:'+(k===2?'110px':'60px')+';overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:13px"></div></div>').join("");
   rows.forEach((r,k)=>{box.querySelector('[data-v="'+k+'"]').textContent=r[1];});
   box.addEventListener("click",async e=>{
     if(e.target.closest("[data-x]")){box.remove();return;}
+    if(e.target.closest("[data-script]")){const ok=await copy(BD_MP_USERSCRIPT);show(ok?"تم نسخ كود السكربت (الإصدار 4.0)":"تعذر النسخ",ok?"ok":"err");return;}
     if(e.target.closest("[data-go]")){window.open("https://www.facebook.com/marketplace/create/item/","_blank","noopener");return;}
     const c=e.target.closest("[data-c]");
     if(c){const ok=await copy(rows[+c.dataset.c][1]);c.textContent=ok?"✓ تم النسخ":"تعذر النسخ";setTimeout(()=>{c.textContent="نسخ";},1800);}
