@@ -232,6 +232,8 @@
 <section class="view hidden" id="view-orders">
 <div class="page-head" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
 <div><h1>الطلبات</h1><p>إدارة جميع طلبات المتجر من مكان واحد.</p></div>
+<div style="display:flex;gap:8px;align-items:center">
+<button class="funnel-btn trash-open-btn" id="ordersTrashBtn" onclick="window.openOrdersTrash()" title="سلة المحذوفات (تُحفظ 30 يومًا)" type="button">🗑 المحذوفات<span class="trash-badge hidden" id="ordersTrashCount"></span></button>
 <div class="orders-filter-wrap">
 <button class="funnel-btn" id="ordersFilterBtn" onclick="window.toggleOrdersFilterMenu()" type="button">🔽 فلتر</button>
 <div class="orders-filter-menu hidden" id="ordersFilterMenu">
@@ -241,6 +243,7 @@
 <button data-status="مكتملة" onclick="window.setOrderStatusFilter('مكتملة')" type="button">مكتملة</button>
 <button data-status="ملغية" onclick="window.setOrderStatusFilter('ملغية')" type="button">ملغية</button>
 <button data-status="غير مكتملة" onclick="window.setOrderStatusFilter('غير مكتملة')" type="button">غير مكتملة</button>
+</div>
 </div>
 </div>
 </div>

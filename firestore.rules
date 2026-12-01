@@ -79,6 +79,14 @@ service cloud.firestore {
       allow create, read, update, delete: if isAdmin();
     }
 
+    // 🗑 سلة محذوفات الطلبات — عند «حذف» طلبية من لوحة التحكم تُنقل نسختها كاملة إلى هنا
+    // (مع deletedAt و expiresAt = +30 يومًا) بدل أن تضيع نهائيًا؛ منها يمكن استرجاعها أو
+    // حذفها نهائيًا، وتُمسح تلقائيًا بعد انتهاء المدة (تنظيف تلقائي عند فتح لوحة التحكم).
+    // الأدمن وحده: لا قراءة ولا كتابة لأي أحد آخر (فيها بيانات الزبائن).
+    match /deletedOrders/{id} {
+      allow create, read, update, delete: if isAdmin();
+    }
+
     // ⚠️ أرقام الهواتف المحظورة — كانت هذه القاعدة ناقصة تمامًا (لا يوجد أي match
     // لهذا الـ collection)، فكانت قاعدة الرفض الافتراضي في نهاية الملف تمنع لوحة
     // التحكم (admin.html: bazarLoadBlockedPhones/blockPhone/unblockPhone) من قراءة

@@ -709,6 +709,7 @@ window.bazarLoadOrders=async function(force=false){
       window.adminOrders.sort((a,b)=>{const ta=a.createdAt?.seconds||0,tb=b.createdAt?.seconds||0;return tb-ta;});
       ordersLoaded=true;
       ordersPage=1; selectedOrders.clear(); renderOrders();
+      loadTrash(true).catch(e=>console.warn("trash",e));
       if(window.bazarLoadAbandoned&&!abandonedLoaded)window.bazarLoadAbandoned(true);
       if(window.bazarLoadBlockedIps && !blockedIpsLoaded) window.bazarLoadBlockedIps().then(()=>{ if(document.getElementById("view-orders")&&!document.getElementById("view-orders").classList.contains("hidden")) renderOrders(); }).catch(()=>{});
       if(window.bazarLoadProducts && !productsLoaded){
@@ -1395,13 +1396,192 @@ window.bulkDeleteProducts=async()=>{
   }catch(e){console.error(e);show("تعذر حذف بعض المنتجات: "+(e.message||"خطأ غير معروف"),"err");}
   finally{updateBulkUi("products");}
 };
+
+// ===== 🗑 سلة محذوفات الطلبات (حذف آمن: تبقى الطلبية 30 يومًا ثم تُمسح تلقائيًا) =====
+// «حذف» طلبية = نقلها (batch ذرّي) من collection "orders" إلى "deletedOrders" مع deletedAt و expiresAt.
+// الـ batch ذرّي: إن فشل النقل (مثلاً لم تُنشر firestore.rules الجديدة) لا يُحذف شيء من الطلبات.
+// من السلة: استرجاع (يعيد الطلبية بنفس المعرّف والبيانات) أو حذف نهائي أو تفريغ كامل.
+// التنظيف التلقائي: كل طلبية انتهت مدتها تُمسح عند فتح لوحة التحكم / فتح السلة.
+const TRASH_COL="deletedOrders", TRASH_DAYS=30, TRASH_DAY_MS=86400000;
+let trashItems=[], trashLoaded=false, trashLoading=null;
+const trashSelected=new Set();
+(function injectTrashCss(){
+  if(document.getElementById("trashCss"))return;
+  const st=document.createElement("style"); st.id="trashCss";
+  st.textContent=`
+.funnel-btn.trash-open-btn{width:auto;padding:0 14px;font-size:14px;font-weight:700;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.trash-badge{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#dc2626;color:#fff;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+.trash-badge.hidden{display:none}
+#trashModal{position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;direction:rtl}
+#trashModal .tr-box{background:#fff;width:100%;max-width:760px;max-height:92vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+@media(min-width:700px){#trashModal{align-items:center}#trashModal .tr-box{border-radius:18px;max-height:88vh}}
+#trashModal .tr-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #eef0f3}
+#trashModal .tr-head h3{margin:0;font-size:18px}
+#trashModal .tr-x{border:0;background:#f3f4f6;width:36px;height:36px;border-radius:10px;font-size:18px;cursor:pointer}
+#trashModal .tr-note{margin:10px 16px 0;padding:9px 12px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;font-size:13px;line-height:1.6}
+#trashModal .tr-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 16px}
+#trashModal .tr-tools label{display:flex;align-items:center;gap:6px;font-size:13px;margin-inline-end:auto}
+#trashModal .tr-btn{border:1px solid #dfe3e8;background:#fff;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+#trashModal .tr-btn:disabled{opacity:.45;cursor:not-allowed}
+#trashModal .tr-btn.ok{background:#16a34a;border-color:#16a34a;color:#fff}
+#trashModal .tr-btn.bad{background:#fee2e2;border-color:#fecaca;color:#b91c1c}
+#trashModal .tr-list{overflow:auto;padding:0 16px 16px;display:flex;flex-direction:column;gap:10px}
+#trashModal .tr-item{display:flex;gap:10px;align-items:flex-start;border:1px solid #eef0f3;border-radius:14px;padding:12px;background:#fafbfc}
+#trashModal .tr-item input{margin-top:4px;width:18px;height:18px;flex:none}
+#trashModal .tr-main{flex:1;min-width:0}
+#trashModal .tr-top{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:14px}
+#trashModal .tr-sub{color:#64748b;font-size:12.5px;margin-top:3px;line-height:1.7;word-break:break-word}
+#trashModal .tr-left{display:inline-block;margin-top:6px;padding:2px 9px;border-radius:20px;font-size:12px;font-weight:700;background:#e0f2fe;color:#075985}
+#trashModal .tr-left.soon{background:#fee2e2;color:#b91c1c}
+#trashModal .tr-acts{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+#trashModal .tr-empty{text-align:center;color:#94a3b8;padding:36px 10px;font-size:14px}`;
+  document.head.appendChild(st);
+})();
+function trashClean(o){const d={...o};["id","orderSeq","__abandoned"].forEach(k=>delete d[k]);return d}
+function trashRestoreData(t){const d={...t};["id","originalId","orderNumber","deletedAt","expiresAt","orderSeq"].forEach(k=>delete d[k]);return d}
+function trashDaysLeft(t){return Math.max(0,Math.ceil((tsMs(t.expiresAt)-Date.now())/TRASH_DAY_MS))}
+function trashIsExpired(t){return tsMs(t.expiresAt)<=Date.now()}
+function trashSort(){trashItems.sort((a,b)=>tsMs(b.deletedAt)-tsMs(a.deletedAt))}
+function trashUpdateBadge(){
+  const el=document.getElementById("ordersTrashCount"); if(!el)return;
+  const n=trashItems.length; el.textContent=n>99?"99+":String(n); el.classList.toggle("hidden",!n);
+}
+function reseqOrders(){
+  const a=window.adminOrders||[];
+  [...a].sort((x,y)=>(x.createdAt?.seconds||0)-(y.createdAt?.seconds||0)).forEach((o,i)=>{o.orderSeq=i+1;});
+  a.sort((x,y)=>(y.createdAt?.seconds||0)-(x.createdAt?.seconds||0));
+}
+function refreshOrdersAfterChange(){
+  const total=Math.max(1,Math.ceil((window.adminOrders||[]).length/ITEMS_PER_PAGE)); if(ordersPage>total)ordersPage=total;
+  updateOrderStats((window.adminOrders||[]).length); renderOrders(); trashUpdateBadge();
+}
+async function trashDeleteDocs(ids){
+  for(let i=0;i<ids.length;i+=400){
+    const b=writeBatch(db); ids.slice(i,i+400).forEach(id=>b.delete(doc(db,TRASH_COL,id))); await b.commit();
+  }
+}
+// تحميل السلة + مسح المنتهية تلقائيًا (الاستعلام على حقل واحد فقط: لا يحتاج index مركّب)
+async function loadTrash(force){
+  if(trashLoading)return trashLoading;
+  if(trashLoaded&&!force)return;
+  trashLoading=(async()=>{
+    try{
+      const snap=await getDocs(collection(db,TRASH_COL));
+      let items=snap.docs.map(d=>({id:d.id,...(d.data()||{})}));
+      const expired=items.filter(trashIsExpired);
+      if(expired.length){ try{await trashDeleteDocs(expired.map(x=>x.id));}catch(e){console.warn("trash purge",e);} const gone=new Set(expired.map(x=>x.id)); items=items.filter(x=>!gone.has(x.id)); }
+      trashItems=items; trashSort(); trashLoaded=true; trashUpdateBadge();
+    }finally{trashLoading=null;}
+  })();
+  return trashLoading;
+}
+// نقل طلبات إلى السلة. يرجع عدد ما نُقل فعلاً.
+async function trashOrdersByIds(ids){
+  const list=(window.adminOrders||[]).filter(o=>ids.includes(o.id));
+  if(!list.length)return 0;
+  const expiresAt=new Date(Date.now()+TRASH_DAYS*TRASH_DAY_MS);
+  let moved=0;
+  for(let i=0;i<list.length;i+=200){
+    const chunk=list.slice(i,i+200), b=writeBatch(db);
+    chunk.forEach(o=>{
+      b.set(doc(db,TRASH_COL,o.id),{...trashClean(o),originalId:o.id,orderNumber:orderDisplayId(o),deletedAt:serverTimestamp(),expiresAt});
+      b.delete(doc(db,"orders",o.id));
+    });
+    await b.commit(); moved+=chunk.length;
+    const gone=new Set(chunk.map(o=>o.id));
+    chunk.forEach(o=>{trashItems=trashItems.filter(t=>t.id!==o.id); trashItems.push({...trashClean(o),id:o.id,originalId:o.id,orderNumber:orderDisplayId(o),deletedAt:new Date(),expiresAt});});
+    window.adminOrders=(window.adminOrders||[]).filter(o=>!gone.has(o.id)); gone.forEach(id=>selectedOrders.delete(id));
+  }
+  trashSort(); reseqOrders(); refreshOrdersAfterChange();
+  return moved;
+}
+function trashErrMsg(e){
+  const m=String(e&&e.message||e||"");
+  return /permission|insufficient/i.test(m)?"لم تُنشر قواعد Firestore الجديدة (deletedOrders) — انشر firestore.rules ثم أعد المحاولة. لم يُحذف أي شيء.":m||"خطأ غير معروف";
+}
+async function trashRestoreIds(ids){
+  const items=trashItems.filter(t=>ids.includes(t.id)&&!trashIsExpired(t));
+  for(let i=0;i<items.length;i+=200){
+    const chunk=items.slice(i,i+200), b=writeBatch(db);
+    chunk.forEach(t=>{b.set(doc(db,"orders",t.id),trashRestoreData(t)); b.delete(doc(db,TRASH_COL,t.id));});
+    await b.commit();
+    const back=new Set(chunk.map(t=>t.id));
+    chunk.forEach(t=>{window.adminOrders=(window.adminOrders||[]).filter(o=>o.id!==t.id); window.adminOrders.push({...trashRestoreData(t),id:t.id});});
+    trashItems=trashItems.filter(t=>!back.has(t.id)); back.forEach(id=>trashSelected.delete(id));
+  }
+  reseqOrders(); refreshOrdersAfterChange();
+  return items.length;
+}
+function trashItemHtml(t){
+  const left=trashDaysLeft(t), id=esc(t.id), name=t.customerName||t.name||"غير متوفر", ph=t.customerPhone||t.phone||"";
+  const dd=new Date(tsMs(t.deletedAt)||Date.now());
+  const dtxt=dd.getFullYear()+"-"+pad2(dd.getMonth()+1)+"-"+pad2(dd.getDate())+" "+pad2(dd.getHours())+":"+pad2(dd.getMinutes());
+  return `<div class="tr-item">
+    <input type="checkbox" ${trashSelected.has(t.id)?"checked":""} onchange="window.trashToggle('${id}',this.checked)">
+    <div class="tr-main">
+      <div class="tr-top"><span>${esc(t.orderNumber||"#"+String(t.id).slice(-6).toUpperCase())} · ${esc(name)}</span><span>${money(t.total)}</span></div>
+      <div class="tr-sub">${esc(t.product||"منتج غير محدد")}${t.variant?" — "+esc(t.variant):""}${ph?`<br><span dir="ltr">${esc(ph)}</span>`:""}<br>الحالة: ${esc(t.status||"جديد")} · حُذفت: ${dtxt}</div>
+      <span class="tr-left ${left<=3?"soon":""}">⏳ تُمسح تلقائيًا بعد ${left} ${left===1?"يوم":"أيام"}</span>
+      <div class="tr-acts">
+        <button class="tr-btn ok" type="button" onclick="window.trashRestoreOne('${id}')">♻ استرجاع</button>
+        <button class="tr-btn bad" type="button" onclick="window.trashDeleteOne('${id}')">❌ حذف نهائي</button>
+      </div>
+    </div></div>`;
+}
+function renderTrash(){
+  const box=document.getElementById("trashList"); if(!box)return;
+  box.innerHTML=trashItems.length?trashItems.map(trashItemHtml).join(""):'<div class="tr-empty">🗑<br>سلة المحذوفات فارغة</div>';
+  const n=trashSelected.size;
+  const set=(id,dis)=>{const el=document.getElementById(id); if(el)el.disabled=dis;};
+  set("trashRestoreSel",!n); set("trashDeleteSel",!n); set("trashEmptyAll",!trashItems.length);
+  const c=document.getElementById("trashSelCount"); if(c)c.textContent=n?`${n} محدد`:"تحديد الكل";
+  const all=document.getElementById("trashSelAll"); if(all)all.checked=!!trashItems.length&&n===trashItems.length;
+  trashUpdateBadge();
+}
+window.trashToggle=(id,on)=>{on?trashSelected.add(id):trashSelected.delete(id); renderTrash();};
+window.trashToggleAll=on=>{trashSelected.clear(); if(on)trashItems.forEach(t=>trashSelected.add(t.id)); renderTrash();};
+window.trashRestoreOne=async id=>{
+  try{const n=await trashRestoreIds([id]); renderTrash(); show(n?"تم استرجاع الطلبية ✅":"انتهت مدة هذه الطلبية","ok");}
+  catch(e){console.error(e);show("تعذر الاسترجاع: "+trashErrMsg(e),"err");}
+};
+window.trashRestoreSelected=async()=>{
+  const ids=[...trashSelected]; if(!ids.length)return;
+  try{const n=await trashRestoreIds(ids); renderTrash(); show(`تم استرجاع ${n} طلبية ✅`,"ok");}
+  catch(e){console.error(e);show("تعذر الاسترجاع: "+trashErrMsg(e),"err");}
+};
+async function trashPermanent(ids,msg){
+  if(!ids.length||!confirm(msg))return;
+  try{await trashDeleteDocs(ids); const gone=new Set(ids); trashItems=trashItems.filter(t=>!gone.has(t.id)); ids.forEach(id=>trashSelected.delete(id)); renderTrash(); show(`تم حذف ${ids.length} طلبية نهائيًا ✅`,"ok");}
+  catch(e){console.error(e);show("تعذر الحذف النهائي: "+trashErrMsg(e),"err");}
+}
+window.trashDeleteOne=id=>trashPermanent([id],"حذف هذه الطلبية نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.");
+window.trashDeleteSelected=()=>trashPermanent([...trashSelected],`حذف ${trashSelected.size} طلبية نهائيًا؟ لا يمكن التراجع.`);
+window.trashEmpty=()=>trashPermanent(trashItems.map(t=>t.id),`تفريغ السلة؟ سيتم حذف ${trashItems.length} طلبية نهائيًا ولا يمكن استرجاعها.`);
+window.closeOrdersTrash=()=>{document.getElementById("trashModal")?.remove(); document.body.style.overflow="";};
+window.openOrdersTrash=async()=>{
+  if(document.getElementById("trashModal"))return;
+  const m=document.createElement("div"); m.id="trashModal";
+  m.onclick=e=>{if(e.target===m)window.closeOrdersTrash();};
+  m.innerHTML=`<div class="tr-box">
+    <div class="tr-head"><h3>🗑 سلة المحذوفات</h3><button class="tr-x" type="button" onclick="window.closeOrdersTrash()">✕</button></div>
+    <div class="tr-note">الطلبات المحذوفة تبقى هنا ${TRASH_DAYS} يومًا ثم تُمسح نهائيًا بشكل تلقائي. يمكنك استرجاعها أو حذفها نهائيًا في أي وقت.</div>
+    <div class="tr-tools">
+      <label><input type="checkbox" id="trashSelAll" onchange="window.trashToggleAll(this.checked)"><span id="trashSelCount">تحديد الكل</span></label>
+      <button class="tr-btn ok" id="trashRestoreSel" type="button" onclick="window.trashRestoreSelected()" disabled>♻ استرجاع المحدد</button>
+      <button class="tr-btn bad" id="trashDeleteSel" type="button" onclick="window.trashDeleteSelected()" disabled>❌ حذف المحدد</button>
+      <button class="tr-btn bad" id="trashEmptyAll" type="button" onclick="window.trashEmpty()" disabled>تفريغ السلة</button>
+    </div>
+    <div class="tr-list" id="trashList"><div class="tr-empty">⏳ جاري التحميل...</div></div></div>`;
+  document.body.appendChild(m); document.body.style.overflow="hidden";
+  try{await loadTrash(true);}catch(e){console.error(e); const l=document.getElementById("trashList"); if(l)l.innerHTML='<div class="tr-empty">❌ تعذر قراءة السلة: '+esc(trashErrMsg(e))+'</div>'; return;}
+  trashSelected.clear(); renderTrash();
+};
 window.bulkDeleteOrders=async()=>{
   const ids=[...selectedOrders]; if(!ids.length)return;
-  if(!confirm(`هل تريد حذف ${ids.length} طلبية نهائيًا؟`))return;
+  if(!confirm(`نقل ${ids.length} طلبية إلى سلة المحذوفات؟ (تبقى ${TRASH_DAYS} يومًا ويمكنك استرجاعها)`))return;
   const btn=document.getElementById("bulkDeleteOrders"); if(btn)btn.disabled=true;
-  try{await Promise.all(ids.map(id=>deleteDoc(doc(db,"orders",id)))); window.adminOrders=(window.adminOrders||[]).filter(o=>!selectedOrders.has(o.id)); selectedOrders.clear();
-    const total=Math.max(1,Math.ceil((window.adminOrders||[]).length/ITEMS_PER_PAGE)); if(ordersPage>total)ordersPage=total; updateOrderStats((window.adminOrders||[]).length); renderOrders();show(`تم حذف ${ids.length} طلبية بنجاح ✅`,"ok");
-  }catch(e){console.error(e);show("تعذر حذف بعض الطلبيات: "+(e.message||"خطأ غير معروف"),"err");}
+  try{const n=await trashOrdersByIds(ids); show(`تم نقل ${n} طلبية إلى سلة المحذوفات ✅`,"ok");}
+  catch(e){console.error(e);show("تعذر الحذف: "+trashErrMsg(e),"err");}
   finally{updateBulkUi("orders");}
 };
 
@@ -1414,7 +1594,7 @@ window.bazarLoadAddons=function(){
   },function(e){console.warn("addons realtime",e);});
 };
 
-window.deleteOrder=async id=>{if(!confirm("حذف هذه الطلبية؟"))return;try{await deleteDoc(doc(db,"orders",id));window.adminOrders=(window.adminOrders||[]).filter(o=>o.id!==id);selectedOrders.delete(id);const total=Math.max(1,Math.ceil((window.adminOrders||[]).length/ITEMS_PER_PAGE));if(ordersPage>total)ordersPage=total;updateOrderStats((window.adminOrders||[]).length);renderOrders();show("تم حذف الطلبية ✅","ok");if(window.__detailOrderId===id)window.backToOrders()}catch(e){alert("تعذر حذف الطلبية: "+e.message)}};
+window.deleteOrder=async id=>{if(!confirm("نقل هذه الطلبية إلى سلة المحذوفات؟ (تبقى "+TRASH_DAYS+" يومًا ويمكنك استرجاعها)"))return;try{await trashOrdersByIds([id]);show("تم نقل الطلبية إلى سلة المحذوفات ✅","ok");if(window.__detailOrderId===id)window.backToOrders()}catch(e){console.error(e);alert("تعذر الحذف: "+trashErrMsg(e))}};
 
 // ===== سجل الحظر المتقدم: مشترك بين أرقام الهاتف وعناوين IP =====
 // كل وثيقة فـ collection "blockedPhones" (المعرّف = رقم الهاتف) أو "blockedIps" (المعرّف = ipKey) تحمل:
@@ -1783,17 +1963,13 @@ window.blockOrderIp=async function(orderId){
   }else if(related.length<1){
     show("هذا العنوان محظور مسبقًا","ok");return;
   }
-  if(related.length>0&&confirm(`يوجد ${related.length} طلب${related.length>1?"ات":""} من عنوان IP ‏${n.display}.\nهل تريد حذفها نهائيًا (إن كانت طلبات وهمية)؟`)){
+  if(related.length>0&&confirm(`يوجد ${related.length} طلب${related.length>1?"ات":""} من عنوان IP ‏${n.display}.\nهل تريد نقلها إلى سلة المحذوفات (إن كانت طلبات وهمية)؟`)){
     try{
-      await Promise.all(related.map(x=>deleteDoc(doc(db,"orders",x.id))));
       const gone=new Set(related.map(x=>x.id));
-      window.adminOrders=(window.adminOrders||[]).filter(x=>!gone.has(x.id));
-      gone.forEach(id=>selectedOrders.delete(id));
-      const total=Math.max(1,Math.ceil((window.adminOrders||[]).length/ITEMS_PER_PAGE));if(ordersPage>total)ordersPage=total;
-      updateOrderStats((window.adminOrders||[]).length);
-      show(`تم حذف ${related.length} طلب ✅`,"ok");
+      await trashOrdersByIds(related.map(x=>x.id));
+      show(`تم نقل ${related.length} طلب إلى سلة المحذوفات ✅`,"ok");
       if(gone.has(window.__detailOrderId)){window.backToOrders();return}
-    }catch(e){console.error(e);show("تعذر حذف بعض الطلبات: "+(e.message||"خطأ غير معروف"),"err")}
+    }catch(e){console.error(e);show("تعذر الحذف: "+trashErrMsg(e),"err")}
   }
   renderOrders();
   if(window.__detailOrderId&&(window.adminOrders||[]).some(x=>x.id===window.__detailOrderId)){
