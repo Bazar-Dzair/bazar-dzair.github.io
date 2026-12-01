@@ -2,6 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
+<!--HOME_PENDING_START--><style>
+html.home-pending #latestProductGrid .lp-card,html.home-pending #productGrid .product,html.home-pending #featuredProductGrid .product{position:relative;pointer-events:none;background:#eef1f6!important;border-color:transparent!important;box-shadow:none!important}
+html.home-pending #latestProductGrid .lp-card>*,html.home-pending #productGrid .product>*,html.home-pending #featuredProductGrid .product>*{visibility:hidden!important}
+html.home-pending #latestProductGrid .lp-card::after,html.home-pending #productGrid .product::after,html.home-pending #featuredProductGrid .product::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.7) 50%,transparent 70%);background-size:200% 100%;animation:hpShimmer 1.2s linear infinite}
+@keyframes hpShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){html.home-pending .lp-card::after,html.home-pending .product::after{animation:none}}
+</style><script>(function(){var d=document.documentElement,t;d.classList.add("home-pending");window.__homeReady=function(){clearTimeout(t);d.classList.remove("home-pending")};t=setTimeout(window.__homeReady,7000)})();</script><!--HOME_PENDING_END-->
 <meta name="robots" content="noindex, nofollow">
 <meta name="google-site-verification" content="nBpuWTenFFLcOZNsMJDTMSoDyUSigItHwsubj3huHhg">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -940,12 +947,13 @@ function applyProductsList(list){
   syncCartWithProducts();
   // كتالوج فارغ فعلًا (كل المنتجات حُذفت): نعرض رسالة "لا توجد منتجات" في أي وضع (رئيسية/تصنيف/بحث)،
   // لأن مسارات التصنيف والبحث تتجاهل القائمة الفارغة فكانت تُبقي البطاقات الثابتة القديمة ظاهرة.
-  if(!products.length){ displayProducts(); renderHomeHighlights(); return; }
+  if(!products.length){ displayProducts(); renderHomeHighlights(); window.__homeReady&&window.__homeReady(); return; }
   const key=getUrlCategory();
   if(getUrlSearchQuery()) applyUrlSearch();
   else if(key!=="all" && storeCategories.length) applyUrlCategory();
   else displayProducts();
   renderHomeHighlights();
+  window.__homeReady&&window.__homeReady();
 }
 function applyStoreCategories(rawCategories){
   const box=document.getElementById("storeCategories");
