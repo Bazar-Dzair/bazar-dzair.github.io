@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Bazar Dzair - تعبئة Marketplace
 // @namespace    bazar-dzair
-// @version      3.0
+// @version      4.0
 // @description  يملأ الفئة والحالة والعلامة والعنوان والسعر (0) والموقع والوصف في Marketplace. الباقي يدويًا.
 // @match        https://*.facebook.com/*
 // @match        https://bazar-dzair.github.io/*
@@ -15,7 +15,7 @@
 // ==/UserScript==
 (function () {
   "use strict";
-  var VER = "3.0", KEY = "bdmp3_data";
+  var VER = "4.0", KEY = "bdmp4_data";
 
   /* ===== القيم الثابتة (عدّلها هنا فقط عند الحاجة) ===== */
   var CFG = {
@@ -52,29 +52,59 @@
       return o;
     } catch (e) { return null; }
   }
+  // يقبل JSON مباشرة أو نصًا يبدأ بـ BDMP: (نسخ الحافظة من اللوحة)
+  function ingest(text) {
+    try {
+      var s = String(text || "").trim().replace(/^BDMP:/i, "");
+      if (!s) return false;
+      var o = JSON.parse(s);
+      if (!o || typeof o !== "object" || (!o.title && !o.description)) return false;
+      store(o);
+      return true;
+    } catch (e) { return false; }
+  }
 
   /* ===== على لوحة التحكم: علامة التثبيت + استلام البيانات ===== */
   if (location.hostname.indexOf("facebook.com") === -1) {
+    var de = document.documentElement;
+    var lastRaw = "";
     var mark = function () {
       try { document.documentElement.setAttribute("data-bdmp", VER); return true; } catch (e) { return false; }
     };
     if (!mark()) document.addEventListener("DOMContentLoaded", mark);
-    window.addEventListener("message", function (ev) {
+    // تستلم اللوحة البيانات بثلاث طرق متزامنة؛ الأولى تعمل فورًا قبل فتح فيسبوك
+    var take = function (raw) {
       try {
-        if (ev.origin !== location.origin || !ev.data || typeof ev.data.bdmp3 !== "string") return;
-        store(JSON.parse(ev.data.bdmp3));
+        if (typeof raw !== "string" || !raw || raw === lastRaw) return;
+        var o = JSON.parse(raw);
+        if (!o || typeof o !== "object") return;
+        lastRaw = raw;
+        store(o);
+        document.documentElement.setAttribute("data-bdmp-ack", String(Date.now()));
       } catch (e) {}
+    };
+    var pull = function () {
+      try { take(document.documentElement.getAttribute("data-bdmp-payload")); } catch (e) {}
+    };
+    document.addEventListener("bdmp-data", function (e) { try { take(e && e.detail); } catch (x) {} }, true);
+    window.addEventListener("message", function (e) {
+      try {
+        if (e.origin !== location.origin || !e.data) return;
+        take(typeof e.data.bdmp3 === "string" ? e.data.bdmp3 : (typeof e.data.bdmp4 === "string" ? e.data.bdmp4 : ""));
+      } catch (x) {}
     });
+    try { new MutationObserver(pull).observe(de, { attributes: true, attributeFilter: ["data-bdmp-payload"] }); } catch (e) {}
+    setInterval(pull, 500);
     return;
   }
 
   /* ===== على Facebook: الاستلام الاحتياطي من رابط الصفحة ===== */
   try {
-    var m = location.hash.match(/bdmp[23]=([^&]+)/);
+    var m = (location.hash + "&" + location.search).match(/bdmp[234]=([^&]+)/);
     if (m) {
       var json = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));
       store(JSON.parse(json));
-      history.replaceState(null, "", location.pathname + location.search);
+      history.replaceState(null, "", location.pathname + (location.search || "").replace(/[?&]bdmp[234]=[^&]*/g, ""));
     }
   } catch (e) {}
 
@@ -203,6 +233,38 @@
     clearTimeout(hideT); ui(); barMsg.textContent = text;
     if (hideMs) hideT = setTimeout(function () { if (bar && bar.parentNode) bar.remove(); }, hideMs);
   }
+  // صندوق اللصق اليدوي: يعمل حتى لو تعذّر نقل البيانات تلقائيًا (مثل فتح اللوحة من التطبيق)
+  var pasteWrap = null;
+  function showPaste() {
+    ui();
+    if (pasteWrap && pasteWrap.parentNode) return;
+    pasteWrap = document.createElement("div");
+    pasteWrap.style.cssText = "margin-top:8px";
+    var ta = document.createElement("textarea");
+    ta.setAttribute("placeholder", "الصق هنا بيانات المنتج (تُنسخ تلقائيًا عند الضغط على «نشر»)");
+    ta.style.cssText = "width:100%;box-sizing:border-box;height:56px;border-radius:8px;border:0;padding:6px;font:13px sans-serif;direction:ltr;color:#000;background:#fff";
+    var go = document.createElement("button");
+    go.textContent = "📋 لصق من الحافظة وتعبئة";
+    go.style.cssText = "margin-top:6px;width:100%;padding:8px;border:0;border-radius:8px;background:#1877f2;color:#fff;font:bold 14px sans-serif";
+    var done = function () {
+      if (ingest(ta.value)) {
+        if (pasteWrap && pasteWrap.parentNode) pasteWrap.remove();
+        if (st) { st.noDataShown = false; st.start = Date.now(); st.dataT = 0; }
+        say("تم استلام البيانات، جارٍ التعبئة…");
+      } else if (ta.value.trim()) {
+        say("النص الملصوق غير صالح. ارجع للوحة التحكم واضغط «نشر» أو «نسخ للماركيت» ثم الصق مجددًا.");
+      }
+    };
+    ta.addEventListener("input", done);
+    ta.addEventListener("paste", function () { setTimeout(done, 50); });
+    go.onclick = function () {
+      try {
+        navigator.clipboard.readText().then(function (t) { ta.value = t || ""; done(); }, function () { ta.focus(); });
+      } catch (e) { ta.focus(); }
+    };
+    pasteWrap.appendChild(ta); pasteWrap.appendChild(go);
+    bar.appendChild(pasteWrap);
+  }
 
   /* ===== التعبئة ===== */
   var LABELS = {
@@ -319,13 +381,14 @@
 
     var o = read();
     if (!o) {
-      if (!st.noDataShown && age > 8000) {
+      if (!st.noDataShown && age > 4000) {
         st.noDataShown = true;
-        say("لم تصل بيانات المنتج. ارجع للوحة التحكم واضغط «نشر» مرة أخرى (تأكد أن السكربت v" + VER + " مثبّت).");
+        say("لم تصل بيانات المنتج تلقائيًا. الصقها هنا (تم نسخها عند الضغط على «نشر»)، أو ارجع للوحة التحكم واضغط «نشر» مجددًا.");
+        showPaste();
       }
       return;
     }
-    if (st.noDataShown) { st.noDataShown = false; if (bar && bar.parentNode) bar.remove(); }
+    if (st.noDataShown) { st.noDataShown = false; if (pasteWrap && pasteWrap.parentNode) pasteWrap.remove(); say("تم استلام البيانات، جارٍ التعبئة…"); }
     var d = o.d;
     if (!st.dataT) st.dataT = Date.now();
 
