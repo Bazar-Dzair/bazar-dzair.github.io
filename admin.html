@@ -15,13 +15,19 @@
 <meta content="noindex,nofollow" name="robots"/>
 <meta content="width=device-width,initial-scale=1.0" name="viewport"/>
 <meta content="#182536" name="theme-color"/>
+<link href="https://www.gstatic.com" rel="preconnect" crossorigin/>
+<link href="https://firestore.googleapis.com" rel="preconnect" crossorigin/>
+<link href="https://identitytoolkit.googleapis.com" rel="preconnect" crossorigin/>
+<link href="https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js" rel="modulepreload" crossorigin/>
+<link href="https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js" rel="modulepreload" crossorigin/>
+<link href="https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js" rel="modulepreload" crossorigin/>
 <title>Bazar Dzair | لوحة التحكم</title>
 <link href="logo.svg" rel="icon" type="image/svg+xml"/>
 <link href="/manifest-admin.webmanifest" rel="manifest"/>
 <link href="/icons/admin-apple-touch-icon.png" rel="apple-touch-icon"/>
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
 <link href="admin-style.css?v=9e455f19" rel="stylesheet"/>
 <style>/* أيقونات SVG للتصميم الجديد */.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}.nav-item .i,.logout-side .i,.store-mini .i{width:19px;height:19px}.nav-item,.logout-side,.store-mini{display:flex;align-items:center;gap:10px}.dash-stat-icon,.dash-hero-metric-ic,.dash-quick button span{display:inline-flex;align-items:center;justify-content:center}.dash-stat-icon .i{width:20px;height:20px}.dash-hero-metric .dash-hero-metric-ic{display:grid;place-items:center}.dash-hero-metric-ic .i{width:22px;height:22px}.dash-quick button span .i{width:19px;height:19px}.orange-btn,.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}.dash-panel-head h2,.dash-section-title{display:flex;align-items:center;gap:8px}.dash-panel-head h2 .i,.dash-section-title .i{color:#c2410c}.tips-rocket{display:flex;align-items:center;justify-content:center}.tips-rocket .i{width:28px;height:28px}.dash-hero-kicker{display:flex;align-items:center;gap:6px}</style>
 <!-- tokens.css يُحمَّل بعد الـ CSS الداخلي عمدًا حتى تطغى قيمه على :root أعلاه -->
@@ -52,8 +58,10 @@
  #view-product .pf-basic-grid,#view-product .pf-settings-grid,#view-product .pf-description-grid{gap:10px!important}
 }
 </style>
+<style>#bootLoader{display:none}.auth-check #bootLoader{display:flex;position:fixed;inset:0;z-index:999;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#f5f7fa;font-family:Tahoma,Arial,sans-serif;color:#182536}#bootLoader .bl-logo{font-size:26px;font-weight:800}#bootLoader .bl-logo b{color:#ff6a00}#bootLoader .bl-bar{width:140px;height:4px;border-radius:4px;background:#e1e6ee;overflow:hidden}#bootLoader .bl-bar::after{content:"";display:block;width:40%;height:100%;background:#ff6a00;animation:blSlide 1s ease-in-out infinite}@keyframes blSlide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}</style>
 </head>
 <body class="auth-check">
+<div id="bootLoader"><div class="bl-logo">Bazar <b>Dzair</b></div><div class="bl-bar"></div></div>
 <div class="login" id="login">
 <h1>Bazar <span style="color:#ff6a00">Dzair</span></h1>
 <p style="text-align:center;color:#667085;margin-top:0">لوحة تحكم احترافية لإدارة متجرك</p>
