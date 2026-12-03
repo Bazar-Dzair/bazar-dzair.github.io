@@ -270,7 +270,7 @@ let lowStockFilter=false;
 let availFilter="all"; // all | available | unavailable
 const ITEMS_PER_PAGE=10;
 const selectedProducts=new Set(), selectedOrders=new Set();
-let orderSearchQuery="", orderStatusFilter="all";
+let orderSearchQuery="", orderStatusFilter="جديد";
 function money(n){return Number(n||0).toLocaleString("ar-DZ")+" دج"}
 function pad2(n){return String(n).padStart(2,"0")}
 function orderDisplayId(o){if(o&&o.orderSeq)return "#"+String(o.orderSeq).padStart(4,"0");return "#"+String(o?.id||"").slice(-6).toUpperCase()}
@@ -737,8 +737,7 @@ function getFilteredOrders(){
   return rows.filter(o=>{
     if(orderStatusFilter!=="all"){
       const s=String(o.status||"جديد").trim();
-      if(orderStatusFilter==="قيد المعالجة"){ if(s==="مكتملة"||s==="ملغية") return false; }
-      else if(s!==orderStatusFilter) return false;
+      if(s!==orderStatusFilter) return false;
     }
     if(!q) return true;
     const hay=[orderDisplayId(o),o.id,o.customerName,o.name,o.customerPhone,o.phone,o.product].map(v=>String(v||"").toLowerCase()).join(" ");
@@ -795,6 +794,13 @@ function renderOrdersStats(all){
   const processing=Math.max(0,total-completed-cancelled);
   const set=(id,v)=>{const el=document.getElementById(id); if(el) el.textContent=Number(v).toLocaleString("ar-DZ");};
   set("ordersStatTotal",total); set("ordersStatCompleted",completed); set("ordersStatCancelled",cancelled); set("ordersStatProcessing",processing);
+  // عدّادات تبويبات الحالات (تطابق الفلترة الفعلية حالةً بحالة)
+  const stOf=o=>String(o.status||"جديد").trim();
+  set("otCountNew",all.filter(o=>stOf(o)==="جديد").length);
+  set("otCountProcessing",all.filter(o=>stOf(o)==="قيد المعالجة").length);
+  set("otCountCompleted",all.filter(o=>stOf(o)==="مكتملة").length);
+  set("otCountCancelled",all.filter(o=>stOf(o)==="ملغية").length);
+  document.querySelectorAll("#ordersTabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===orderStatusFilter));
 }
 function renderOrders(){
   const box=document.getElementById("orders"); if(!box)return;

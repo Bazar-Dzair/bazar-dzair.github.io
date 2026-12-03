@@ -28,7 +28,7 @@
 <link href="https://fonts.googleapis.com" rel="preconnect"/>
 <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'"/>
-<link href="admin-style.css?v=9e455f19" rel="stylesheet"/>
+<link href="admin-style.css?v=c41a7e90" rel="stylesheet"/>
 <style>/* أيقونات SVG للتصميم الجديد */.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}.nav-item .i,.logout-side .i,.store-mini .i{width:19px;height:19px}.nav-item,.logout-side,.store-mini{display:flex;align-items:center;gap:10px}.dash-stat-icon,.dash-hero-metric-ic,.dash-quick button span{display:inline-flex;align-items:center;justify-content:center}.dash-stat-icon .i{width:20px;height:20px}.dash-hero-metric .dash-hero-metric-ic{display:grid;place-items:center}.dash-hero-metric-ic .i{width:22px;height:22px}.dash-quick button span .i{width:19px;height:19px}.orange-btn,.icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px}.dash-panel-head h2,.dash-section-title{display:flex;align-items:center;gap:8px}.dash-panel-head h2 .i,.dash-section-title .i{color:#c2410c}.tips-rocket{display:flex;align-items:center;justify-content:center}.tips-rocket .i{width:28px;height:28px}.dash-hero-kicker{display:flex;align-items:center;gap:6px}</style>
 <!-- tokens.css يُحمَّل بعد الـ CSS الداخلي عمدًا حتى تطغى قيمه على :root أعلاه -->
 <link href="tokens.css?v=6482079b" rel="stylesheet"/>
@@ -260,6 +260,7 @@
 </div>
 </div>
 </div>
+<div class="orders-tabs" id="ordersTabs" role="tablist"><button type="button" data-tab="جديد" onclick="window.setOrderStatusFilter('جديد')">🆕 جديدة <span class="ot-count" id="otCountNew">0</span></button><button type="button" data-tab="قيد المعالجة" onclick="window.setOrderStatusFilter('قيد المعالجة')">⏳ قيد المعالجة <span class="ot-count" id="otCountProcessing">0</span></button><button type="button" data-tab="مكتملة" onclick="window.setOrderStatusFilter('مكتملة')">✅ مكتملة <span class="ot-count" id="otCountCompleted">0</span></button><button type="button" data-tab="ملغية" onclick="window.setOrderStatusFilter('ملغية')">❌ ملغية <span class="ot-count" id="otCountCancelled">0</span></button></div>
 <div class="stats-grid">
 <div class="stat-card"><span class="stat-icon purple">📦</span><div><small>إجمالي الطلبات</small><strong id="ordersStatTotal">0</strong><span class="stat-unit">كل الطلبات</span></div></div>
 <div class="stat-card"><span class="stat-icon green">✅</span><div><small>مكتملة</small><strong id="ordersStatCompleted">0</strong><span class="stat-unit">طلب</span></div></div>
@@ -449,7 +450,7 @@
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
 <script src="admin-init.js?v=18f601b6"></script>
-<script src="admin-app.js?v=b15e28ab" type="module"></script>
+<script src="admin-app.js?v=7f3c2a10" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
