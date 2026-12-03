@@ -13,3 +13,4 @@ html[lang="fr"] #footer .footer-link-text{border-right:0;border-left:2px solid r
 #footer ul li a:hover{text-decoration:underline}
 #footer .copyright{text-align:center}
 #footer h3{padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.12)}.sk .pic,.sk-line{background:linear-gradient(100deg,#eef1f5 30%,#f8f9fb 50%,#eef1f5 70%);background-size:200% 100%;animation:skShim 1.2s linear infinite}.sk .pic{display:block;aspect-ratio:1/1;border-radius:14px}.sk-line{display:block;height:12px;border-radius:6px;margin:10px 8px}.sk-line.s{width:55%}@keyframes skShim{to{background-position:-200% 0}}@media(prefers-reduced-motion:reduce){.sk .pic,.sk-line{animation:none}}
+.hero{position:sticky;top:0;z-index:20;box-shadow:0 10px 0 0 var(--bg),var(--shadow)}
