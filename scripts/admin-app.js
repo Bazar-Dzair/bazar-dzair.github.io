@@ -6,7 +6,7 @@
 // كانت مضمّنة أو خارجية — فتوقيت التنفيذ يبقى نفسه بالضبط.
 // =============================================================
 import{initializeApp}from"https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
-import{getFirestore,collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,getDocs,serverTimestamp,setDoc,getDoc,writeBatch,deleteField,query,orderBy,limit,where,documentId}from"https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+let db;let collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,getDocs,serverTimestamp,setDoc,getDoc,writeBatch,deleteField,query,orderBy,limit,where,documentId;  // Firestore يُحمَّل بعد تسجيل دخول الأدمن فقط (تسريع ظهور الصفحة)
 import{getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut}from"https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 // ملاحظة 17/09/2026: تم حذف import الخاص بـ Firebase Storage (getStorage/uploadBytes/...)
 // من هنا لأنه لم يكن مستعملاً فعليًا فأي مكان — المشروع على خطة Spark المجانية بلا
@@ -21,7 +21,13 @@ projectId:"bazar-dzair-33816",
 storageBucket:"bazar-dzair-33816.firebasestorage.app",
 messagingSenderId:"51073161969",
 appId:"1:51073161969:web:cb75a3224bdca11ea8e750"};
-const firebaseApp=initializeApp(config),db=getFirestore(firebaseApp),auth=getAuth(firebaseApp);
+const firebaseApp=initializeApp(config),auth=getAuth(firebaseApp);
+async function loadFirestore(){
+  if(db)return;
+  const m=await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
+  ({collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,getDocs,serverTimestamp,setDoc,getDoc,writeBatch,deleteField,query,orderBy,limit,where,documentId}=m);
+  db=m.getFirestore(firebaseApp);
+}
 // 👁️ إحصائية "زوار اليوم" في لوحة التحكم: قراءة حيّة (onSnapshot) لمستند visits/{اليوم} الذي
 // تكتبه صفحات الموقع (index.html و product.html). تُستدعى بعد تأكيد تسجيل دخول الأدمن فقط،
 // لأن قواعد Firestore تمنع أي حساب آخر من قراءة هذه المجموعة.
@@ -259,6 +265,7 @@ function setMultiSelectValue(wrap,val){
 let products=[],editing=null;
 let productsPage=1, ordersPage=1;
 let lowStockFilter=false;
+let availFilter="all"; // all | available | unavailable
 const ITEMS_PER_PAGE=10;
 const selectedProducts=new Set(), selectedOrders=new Set();
 let orderSearchQuery="", orderStatusFilter="all";
@@ -412,7 +419,7 @@ imageFilesInput?.addEventListener("change",()=>{
 
 window.login=async()=>{const e=emailInput.value.trim(),p=passwordInput.value;loginErrBox.classList.add("hidden");if(!e||!p){loginErrBox.textContent="اكتب البريد الإلكتروني وكلمة المرور.";loginErrBox.classList.remove("hidden");return}try{await signInWithEmailAndPassword(auth,e,p)}catch(x){console.error("Firebase login error:",x);loginErrBox.textContent="فشل الدخول: "+(x.code==="auth/invalid-credential"||x.code==="auth/wrong-password"||x.code==="auth/user-not-found"?"البريد أو كلمة المرور غير صحيحة.":x.message);loginErrBox.classList.remove("hidden")}};
 window.logout=()=>signOut(auth);
-onAuthStateChanged(auth,u=>{document.body.classList.remove("auth-check");
+onAuthStateChanged(auth,async u=>{document.body.classList.remove("auth-check");
   // 👁️ علامة bazarIsAdmin: تمنع صفحات الموقع (index.html و product.html) من احتساب
   // زيارات الأدمن نفسه ضمن إحصائية "زوار اليوم". تُوضع فقط لحساب الأدمن الحقيقي (ADMIN_UID).
   // ⚠️ لا تُزال أبدًا من هذا الملف (لا عند الخروج ولا عند فتح اللوحة بدون جلسة): كانت تُمسح سابقًا
@@ -425,6 +432,7 @@ onAuthStateChanged(auth,u=>{document.body.classList.remove("auth-check");
     loginErrBox.textContent="هذا الحساب غير مصرّح له بالدخول إلى لوحة التحكم.";loginErrBox.classList.remove("hidden");
     return;
   }
+if(u&&u.uid===ADMIN_UID)await loadFirestore();
   try{if(u)localStorage.setItem("bazarIsAdmin","1");}catch(e){}
   if(u){loginBox.classList.add("hidden");appPage();renderCategorySelect();renderCategories();loadCategories();renderCurrentUser(u);if(window.bazarLoadReviews)window.bazarLoadReviews();if(window.bazarLoadMessages)window.bazarLoadMessages();if(window.bazarLoadFraudAlerts)window.bazarLoadFraudAlerts(true);if(window.bazarLoadAbandoned)window.bazarLoadAbandoned(true);loadVisitsStat();loadVisitsChart();loadProductViews();try{const cachedCount=localStorage.getItem("bazarProductsCount"),pc=document.getElementById("statProducts");if(pc&&cachedCount)pc.textContent=Number(cachedCount).toLocaleString("ar-DZ")}catch(e){}}else{appBox.classList.add("hidden");loginBox.classList.remove("hidden")}});
 
@@ -1357,9 +1365,24 @@ function getFilteredProducts(){
     const hay=[p.name,p.category,p.description,p.id].map(v=>String(v||"").toLowerCase()).join(" ");
     if(q && !hay.includes(q))return false;
     if(lowStockFilter && Number(p.stock||0)>5)return false;
+    if(availFilter==="available" && !isProductAvailable(p))return false;
+    if(availFilter==="unavailable" && isProductAvailable(p))return false;
     return true;
   }).sort((a,b)=>(b.createdAt?.seconds||b._localCreatedAtSeconds||0)-(a.createdAt?.seconds||a._localCreatedAtSeconds||0));
 }
+// المنتج «متوفر» = منشور في المتجر (published!==false) وفيه مخزون (>0)؛ وإلا فهو «غير متوفر» (نفد المخزون أو غير منشور)
+function isProductAvailable(p){return p.published!==false && Number(p.stock||0)>0;}
+function updateAvailCounts(){
+  const list=Array.isArray(products)?products:[];
+  const a=list.filter(isProductAvailable).length;
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=Number(v).toLocaleString("ar-DZ");};
+  set("availCountAll",list.length);set("availCountYes",a);set("availCountNo",list.length-a);
+  document.querySelectorAll("#availFilterBar [data-avail]").forEach(b=>b.classList.toggle("active",b.dataset.avail===availFilter));
+}
+window.setAvailFilter=function(mode){
+  availFilter=(mode==="available"||mode==="unavailable")?mode:"all";
+  productsPage=1; render();
+};
 window.toggleLowStockFilter=function(){
   lowStockFilter=!lowStockFilter;
   const btn=document.getElementById("lowStockFilterBtn");
@@ -2599,6 +2622,7 @@ window.prepareMarketplaceListing=function(id,openSetup){
 
 window.render=()=>{
   if(!listBox||!searchInput)return;
+  updateAvailCounts();
   const filtered=getFilteredProducts();
   const totalPages=Math.max(1,Math.ceil(filtered.length/ITEMS_PER_PAGE));
   if(productsPage>totalPages)productsPage=totalPages;
