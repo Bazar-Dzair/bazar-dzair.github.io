@@ -249,14 +249,15 @@ async function openSetting(key){
           <img id="logoPreview" class="brand-preview" src="${escapeAttr(remote.logoUrl||"")}" ${remote.logoUrl?"":"style='display:none'"} alt="">
         </div>
         <div class="brand-upload-card">
-          <div class="upload-title">🖼️ بانر المتجر</div>
-          <input id="bannerFile" type="file" accept="image/*" onchange="previewBrandImage(this,'bannerPreview')">
-          <input id="bannerUrl" data-brand-key="bannerUrl" data-orig="${escapeAttr(remote.bannerUrl||"")}" type="url" oninput="var i=document.getElementById('bannerPreview');if(this.value.trim()){i.src=this.value.trim();i.style.display='block'}" placeholder="أو ضع رابط البانر" value="${escapeAttr(remote.bannerUrl||"")}">
-          <div class="brand-actions"><button type="button" class="b-new" onclick="document.getElementById('bannerFile').click()">📁 إضافة / تغيير</button><button type="button" class="b-del" onclick="removeBrandImage('bannerFile','bannerUrl','bannerPreview')">🗑️ حذف</button></div>
-          <img id="bannerPreview" class="brand-preview banner-preview" src="${escapeAttr(remote.bannerUrl||"")}" ${remote.bannerUrl?"":"style='display:none'"} alt="">
+          <div class="upload-title">🖼️ بانرات المتجر <span style="font-weight:400;font-size:12px;color:#889">(تتبدّل تلقائيًا كل 5 ثوانٍ)</span></div>
+          <div id="bannerList" class="banner-list"></div>
+          <input id="bannerFile" type="file" accept="image/*" multiple style="display:none" onchange="addBannerFiles(this)">
+          <input id="bannerUrl" type="url" placeholder="أو ضع رابط صورة ثم اضغط «إضافة رابط»">
+          <div class="brand-actions"><button type="button" class="b-new" onclick="document.getElementById('bannerFile').click()">📁 إضافة صور</button><button type="button" class="b-new" onclick="addBannerUrl()">🔗 إضافة رابط</button></div>
         </div>
         <small class="hint">يمكنك رفع الصورة مباشرة أو استعمال رابط صورة. بعد الحفظ ستظهر في المتجر.</small>
       </div>`;
+    initBannerList(remote);
   }else{
     const docName=key;
     const remote=await getRemoteSetting(docName);
@@ -275,6 +276,70 @@ async function openSetting(key){
     }).join("")}</div>`;
   }
   document.getElementById("settingsModal").classList.remove("hidden");
+}
+
+/* ===== قائمة بانرات متعددة (تتبدّل كل 5 ثوانٍ في المتجر) ===== */
+var BANNER_MAX=10;
+window.__banners=[];window.__bannerOrig="";
+function initBannerList(remote){
+  var arr=Array.isArray(remote.bannerUrls)?remote.bannerUrls:[];
+  arr=arr.map(function(u){return String(u||"").trim();}).filter(Boolean);
+  if(!arr.length&&remote.bannerUrl)arr=[String(remote.bannerUrl).trim()];
+  window.__banners=arr.map(function(u){return {url:u};});
+  window.__bannerOrig=arr[0]||"";
+  renderBannerList();
+}
+function renderBannerList(){
+  var box=document.getElementById("bannerList");if(!box)return;
+  var items=window.__banners||[];
+  if(!items.length){box.innerHTML='<div class="banner-empty">لا توجد صور بعد — أضف صورة أو أكثر</div>';return;}
+  box.innerHTML=items.map(function(b,i){
+    return '<div class="banner-item"><img src="'+escapeAttr(b.preview||b.url)+'" alt="">'
+      +'<div class="banner-meta"><b>'+(i+1)+'</b><span>'+(b.file?"جديدة — تُرفع عند الحفظ":"محفوظة")+'</span></div>'
+      +'<div class="banner-btns">'
+      +'<button type="button" onclick="moveBanner('+i+',-1)"'+(i===0?" disabled":"")+' aria-label="أعلى">▲</button>'
+      +'<button type="button" onclick="moveBanner('+i+',1)"'+(i===items.length-1?" disabled":"")+' aria-label="أسفل">▼</button>'
+      +'<button type="button" class="del" onclick="removeBanner('+i+')" aria-label="حذف">🗑️</button>'
+      +'</div></div>';
+  }).join("");
+}
+function addBannerFiles(input){
+  var files=Array.prototype.slice.call(input.files||[]);
+  files.forEach(function(f){
+    if(!/^image\//.test(f.type))return;
+    if(window.__banners.length>=BANNER_MAX){return;}
+    window.__banners.push({file:f,preview:URL.createObjectURL(f)});
+  });
+  if(files.length&&window.__banners.length>=BANNER_MAX)alert("الحد الأقصى "+BANNER_MAX+" صور للبانر.");
+  input.value="";
+  renderBannerList();
+}
+function addBannerUrl(){
+  var i=document.getElementById("bannerUrl");if(!i)return;
+  var v=i.value.trim();
+  if(!v)return;
+  if(!/^https:\/\//i.test(v)){alert("الرابط يجب أن يبدأ بـ https://");return;}
+  if(window.__banners.length>=BANNER_MAX){alert("الحد الأقصى "+BANNER_MAX+" صور للبانر.");return;}
+  window.__banners.push({url:v});
+  i.value="";
+  renderBannerList();
+}
+function moveBanner(i,d){
+  var a=window.__banners,j=i+d;
+  if(j<0||j>=a.length)return;
+  var t=a[i];a[i]=a[j];a[j]=t;
+  renderBannerList();
+}
+function removeBanner(i){
+  var b=window.__banners[i];
+  if(b&&b.preview){try{URL.revokeObjectURL(b.preview);}catch(e){}}
+  window.__banners.splice(i,1);
+  renderBannerList();
+}
+async function uploadBrandBlobFile(file,maxSide){
+  if(!window.bazarUploadToCloudinary||!window.bazarCompressImage) throw new Error("خدمة رفع الصور غير جاهزة");
+  const blob=await window.bazarCompressImage(file,maxSide||1600,0.82);
+  return await window.bazarUploadToCloudinary(blob);
 }
 
 function removeBrandImage(fileId,urlId,prevId){
@@ -311,14 +376,24 @@ async function saveSetting(){
       const saveBtn=document.querySelector("#settingsModal .modal-actions .green");
       if(saveBtn){saveBtn.disabled=true;saveBtn.textContent="⏳ جارٍ رفع الصور...";}
       let logoUrl=document.getElementById("logoUrl")?.value.trim()||"";
-      let bannerUrl=document.getElementById("bannerUrl")?.value.trim()||"";
       const logoFile=await uploadBrandFile(document.getElementById("logoFile"),"site/logo",600);
-      const bannerFile=await uploadBrandFile(document.getElementById("bannerFile"),"site/banner",1600);
       if(logoFile)logoUrl=logoFile;
-      if(bannerFile)bannerUrl=bannerFile;
-      const bannerBefore=document.getElementById("bannerUrl")?.dataset.orig||"";
+      // رابط مكتوب في الحقل ولم يُضف بزر «إضافة رابط»: نضيفه تلقائيًا
+      const pendingUrl=document.getElementById("bannerUrl")?.value.trim()||"";
+      if(/^https:\/\//i.test(pendingUrl)&&window.__banners.length<BANNER_MAX&&!window.__banners.some(function(b){return b.url===pendingUrl;}))window.__banners.push({url:pendingUrl});
+      const bannerUrls=[];
+      const totalB=window.__banners.length;
+      for(let i=0;i<totalB;i++){
+        const b=window.__banners[i];
+        if(saveBtn)saveBtn.textContent="⏳ جارٍ رفع الصور ("+(i+1)+"/"+totalB+")...";
+        const u=b.file?await uploadBrandBlobFile(b.file,1600):b.url;
+        if(u&&bannerUrls.indexOf(u)===-1)bannerUrls.push(u);
+      }
+      // bannerUrl = أول صورة (يبقى للتوافق مع og:image وصفحات SEO)، و bannerUrls = القائمة الكاملة للتبديل
+      const bannerUrl=bannerUrls[0]||"";
+      const bannerBefore=window.__bannerOrig||"";
       await window.bazarSetDoc(window.bazarDoc(window.bazarDb,"settings","site"),{
-        logoUrl,bannerUrl,updatedAt:window.bazarServerTimestamp()
+        logoUrl,bannerUrl,bannerUrls,updatedAt:window.bazarServerTimestamp()
       },{merge:true});
       // الحفظ في Firestore تم بنجاح هنا. إن تغيّر البانر نشغّل تحديث صفحات SEO فورًا (og:image + بانر الصفحة
       // الرئيسية) عبر الـ Worker بدل انتظار الـ cron. فشل هذه الخطوة لا يُلغي الحفظ، بل تظهر رسالة تنبيه فقط
