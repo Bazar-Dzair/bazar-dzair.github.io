@@ -25,8 +25,10 @@ const firebaseApp=initializeApp(config),auth=getAuth(firebaseApp);
 async function loadFirestore(){
   if(db)return;
   const m=await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
-  ({collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,getDocs,serverTimestamp,setDoc,getDoc,writeBatch,deleteField,query,orderBy,limit,where,documentId}=m);
+  ({getFirestore,collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,getDocs,serverTimestamp,setDoc,getDoc,writeBatch,deleteField,query,orderBy,limit,where,documentId}=m);
   db=m.getFirestore(firebaseApp);
+  // إعادة ربط الدوال المستعملة من ملفات الإعدادات (admin-init.js) بعد التحميل المتأخر
+  window.bazarDb=db;window.bazarDoc=doc;window.bazarSetDoc=setDoc;window.bazarGetDoc=getDoc;window.bazarServerTimestamp=serverTimestamp;
 }
 // 👁️ إحصائية "زوار اليوم" في لوحة التحكم: قراءة حيّة (onSnapshot) لمستند visits/{اليوم} الذي
 // تكتبه صفحات الموقع (index.html و product.html). تُستدعى بعد تأكيد تسجيل دخول الأدمن فقط،
