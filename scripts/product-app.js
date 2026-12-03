@@ -1307,6 +1307,7 @@ if(!/^0[5-7][0-9]{8}$/.test(ph)){toast(pt("toast_invalid_phone"),4500);bazarFlag
 const opts=computeDeliveryOptions(w);
 const chosen=selectedDeliveryType&&opts[selectedDeliveryType]?opts[selectedDeliveryType]:null;
 if(!chosen){toast(pt("toast_delivery_unavailable"),4500);bazarFlagField("wilaya");return}
+if(!(await bazarConfirmOrderIntent())) return; // تأكيد نية الشراء قبل الإرسال
 const btn=document.querySelector(".confirm");window.__bazarSubmittingOrder=true;if(btn){btn.disabled=true;btn.style.opacity=".6";btn.style.pointerEvents="none"}
 try{
 const s=chosen.price;
@@ -2056,3 +2057,42 @@ async function load(){
 load();
 
 ;(function(){try{var a=document.querySelector('.checkout-links a[href^="/policies.html"]');if(a)a.addEventListener("click",function(){a.href="/policies.html?back="+encodeURIComponent(location.pathname+location.search)+"#returns";});}catch(e){}})();
+
+
+// ===== تأكيد نية الشراء (نعم / لا) قبل إرسال الطلب =====
+function bazarConfirmOrderIntent(){
+  return new Promise(resolve=>{
+    if(document.getElementById("bazarConfirmOverlay")) return resolve(false);
+    const ov=document.createElement("div");
+    ov.id="bazarConfirmOverlay";
+    ov.setAttribute("role","dialog");
+    ov.setAttribute("aria-modal","true");
+    ov.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit";
+    ov.innerHTML=
+      '<div style="background:#fff;border-radius:18px;max-width:380px;width:100%;padding:24px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);direction:rtl">'+
+        '<div style="font-size:40px;line-height:1">🛒</div>'+
+        '<h3 style="margin:10px 0 6px;font-size:18px;color:#1c2b40">هل أنت متأكد أنك تريد تأكيد هذا الطلب؟</h3>'+
+        '<p style="margin:0 0 4px;font-size:13px;color:#667085">الدفع عند الاستلام، لن تدفع أي شيء الآن.</p>'+
+        '<p style="margin:0 0 18px;font-size:12px;color:#98a2b3;direction:ltr">Confirmez-vous vraiment cette commande ? Paiement à la livraison.</p>'+
+        '<div style="display:flex;gap:10px">'+
+          '<button type="button" data-ans="no" style="flex:1;padding:12px;border-radius:12px;border:1px solid #d0d5dd;background:#f9fafb;color:#344054;font-weight:700;font-size:15px;cursor:pointer">❌ لا</button>'+
+          '<button type="button" data-ans="yes" style="flex:1;padding:12px;border-radius:12px;border:0;background:#16a34a;color:#fff;font-weight:700;font-size:15px;cursor:pointer">✅ نعم</button>'+
+        '</div>'+
+      '</div>';
+    const close=ans=>{
+      document.removeEventListener("keydown",onKey);
+      ov.remove();
+      resolve(ans);
+    };
+    const onKey=e=>{ if(e.key==="Escape") close(false); };
+    ov.addEventListener("click",e=>{
+      if(e.target===ov) return close(false);
+      const b=e.target.closest("button[data-ans]");
+      if(b) close(b.dataset.ans==="yes");
+    });
+    document.addEventListener("keydown",onKey);
+    document.body.appendChild(ov);
+    const yes=ov.querySelector('[data-ans="yes"]');
+    if(yes) yes.focus();
+  });
+}
