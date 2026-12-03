@@ -25,7 +25,7 @@ const firebaseApp=initializeApp(config),auth=getAuth(firebaseApp);
 async function loadFirestore(){
   if(db)return;
   const m=await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
-  ({getFirestore,collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,getDocs,serverTimestamp,setDoc,getDoc,writeBatch,deleteField,query,orderBy,limit,where,documentId}=m);
+  ({collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,getDocs,serverTimestamp,setDoc,getDoc,writeBatch,deleteField,query,orderBy,limit,where,documentId}=m);
   db=m.getFirestore(firebaseApp);
 }
 // 👁️ إحصائية "زوار اليوم" في لوحة التحكم: قراءة حيّة (onSnapshot) لمستند visits/{اليوم} الذي
