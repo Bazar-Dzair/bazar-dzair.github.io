@@ -25,7 +25,7 @@ const firebaseApp=initializeApp(config),auth=getAuth(firebaseApp);
 async function loadFirestore(){
   if(db)return;
   const m=await import("https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js");
-  ({getFirestore,collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,getDocs,serverTimestamp,setDoc,getDoc,writeBatch,deleteField,query,orderBy,limit,where,documentId}=m);
+  ({collection,addDoc,updateDoc,deleteDoc,doc,onSnapshot,getDocs,serverTimestamp,setDoc,getDoc,writeBatch,deleteField,query,orderBy,limit,where,documentId}=m);
   db=m.getFirestore(firebaseApp);
   // إعادة ربط الدوال المستعملة من ملفات الإعدادات (admin-init.js) بعد التحميل المتأخر
   window.bazarDb=db;window.bazarDoc=doc;window.bazarSetDoc=setDoc;window.bazarGetDoc=getDoc;window.bazarServerTimestamp=serverTimestamp;
@@ -434,7 +434,7 @@ onAuthStateChanged(auth,async u=>{document.body.classList.remove("auth-check");
     loginErrBox.textContent="هذا الحساب غير مصرّح له بالدخول إلى لوحة التحكم.";loginErrBox.classList.remove("hidden");
     return;
   }
-if(u&&u.uid===ADMIN_UID)await loadFirestore();
+if(u&&u.uid===ADMIN_UID){try{await loadFirestore();}catch(e){console.error("Firestore load failed:",e);alert("تعذّر تحميل قاعدة البيانات. تحقق من الاتصال ثم أعد المحاولة.");}}
   try{if(u)localStorage.setItem("bazarIsAdmin","1");}catch(e){}
   if(u){loginBox.classList.add("hidden");appPage();renderCategorySelect();renderCategories();loadCategories();renderCurrentUser(u);if(window.bazarLoadReviews)window.bazarLoadReviews();if(window.bazarLoadMessages)window.bazarLoadMessages();if(window.bazarLoadFraudAlerts)window.bazarLoadFraudAlerts(true);if(window.bazarLoadAbandoned)window.bazarLoadAbandoned(true);loadVisitsStat();loadVisitsChart();loadProductViews();try{const cachedCount=localStorage.getItem("bazarProductsCount"),pc=document.getElementById("statProducts");if(pc&&cachedCount)pc.textContent=Number(cachedCount).toLocaleString("ar-DZ")}catch(e){}}else{appBox.classList.add("hidden");loginBox.classList.remove("hidden")}});
 
