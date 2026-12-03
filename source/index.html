@@ -243,6 +243,53 @@ window.BazarHero=(function(){
   return {set:set,clear:clear,settle:settle};
 })();
 </script>
+<script>
+/* تبديل البانر تلقائيًا كل 5 ثوانٍ عند وجود أكثر من صورة في settings/site → bannerUrls.
+   يعتمد على BazarHero.set (نفس تحسين Cloudinary و srcset)، ويرجع للصورة الواحدة بدون تبديل إن لم توجد قائمة. */
+window.BazarHeroSlider=(function(){
+  var INTERVAL=5000,FADE=350,list=[],idx=0,timer=0,busy=false;
+  var img=document.getElementById("heroImg"),hero=img&&img.closest(".hero");
+  var ok=function(u){return typeof u==="string"&&/^https:\/\//i.test(u.trim());};
+  var reduce=function(){try{return window.matchMedia("(prefers-reduced-motion: reduce)").matches;}catch(e){return false;}};
+  function clean(a){var seen={},out=[];(Array.isArray(a)?a:[]).forEach(function(u){if(!ok(u))return;u=u.trim();if(seen[u])return;seen[u]=1;out.push(u);});return out;}
+  function stop(){if(timer){clearInterval(timer);timer=0;}list=[];idx=0;}
+  function show(url){
+    if(!window.BazarHero||!img)return;
+    busy=true;
+    var done=false;
+    var finish=function(){if(done)return;done=true;busy=false;img.style.opacity="";};
+    var go=function(){
+      img.addEventListener("load",finish,{once:true});
+      img.addEventListener("error",finish,{once:true});
+      BazarHero.set(url);
+      setTimeout(finish,6000);
+    };
+    if(reduce()){go();return;}
+    img.style.transition="opacity "+FADE+"ms ease";
+    img.style.opacity="0";
+    setTimeout(go,FADE);
+  }
+  function next(){
+    if(busy||document.hidden||list.length<2)return;
+    if(hero&&hero.offsetParent===null)return;
+    idx=(idx+1)%list.length;
+    show(list[idx]);
+  }
+  function apply(d){
+    var urls=clean(d&&d.bannerUrls);
+    if(!urls.length&&d&&ok(d.bannerUrl))urls=[d.bannerUrl.trim()];
+    if(!urls.length){stop();return false;}
+    if(urls.join("\n")===list.join("\n"))return true;
+    if(timer){clearInterval(timer);timer=0;}
+    list=urls;idx=0;
+    if(window.BazarHero)BazarHero.set(urls[0]);
+    if(urls.length>1)timer=setInterval(next,INTERVAL);
+    return true;
+  }
+  try{var s=JSON.parse(localStorage.getItem("bazarSiteSettings")||"null");if(s)apply(s);}catch(e){}
+  return {apply:apply,stop:stop};
+})();
+</script>
 <section class="section home-highlights" id="homeCategoriesSection" aria-labelledby="homeCategoriesTitle">
 <div class="section-head hcat-head"><div class="section-title"><span class="hcat-grid-ic" aria-hidden="true"><span></span><span></span><span></span><span></span></span><div><h2 id="homeCategoriesTitle">تسوّق حسب الفئة</h2><p id="homeCategoriesSubtitle">اكتشف جميع الفئات وتصفح ما يناسبك بسهولة</p></div></div></div>
 <div class="hcat-wrap" id="hcatWrap">
@@ -782,7 +829,7 @@ function applyBranding(d){
     const ok=u=>typeof u==="string"&&/^https:\/\//i.test(u.trim());
     if(ok(d&&d.bannerUrl)){
       const banner=d.bannerUrl.trim();
-      if(window.BazarHero)BazarHero.set(banner);
+      if(window.BazarHeroSlider)BazarHeroSlider.apply(d);else if(window.BazarHero)BazarHero.set(banner);
       // نحدّث og:image/twitter:image أيضًا حتى تعكس مشاركة الصفحة (من متصفح يُنفّذ JS) البانر الحالي.
       // ملاحظة: محركات البحث وبرامج المعاينة (فيسبوك/واتساب) عادة لا تُنفّذ JS، لذلك القيمة
       // "الحقيقية" لهذه الفئة تأتي من التوليد الثابت (generate_static_products.py) وقت البناء.
@@ -791,6 +838,7 @@ function applyBranding(d){
       if(twImg)twImg.setAttribute("content",banner);
     }else if(window.BazarHero){
       // لا يوجد بانر محفوظ في الإعدادات: نُخفي القسم بدل عرض صورة افتراضية.
+      if(window.BazarHeroSlider)BazarHeroSlider.stop();
       BazarHero.clear();
     }
     if(ok(d&&d.logoUrl)){
