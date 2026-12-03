@@ -602,3 +602,11 @@ button,input,select,textarea{font-family:inherit}
 .banner-btns button:disabled{opacity:.35;cursor:default}
 .banner-btns .del{background:#fdecec}
 .banner-empty{padding:14px;text-align:center;color:#889;font-size:13px;border:1px dashed #ddd;border-radius:10px;background:#fff}
+.avail-filter{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+.avail-filter button{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;border:1px solid #dfe3e8;border-radius:10px;background:#fff;color:#44505f;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.avail-filter button b{font-size:12px;background:#f1f3f6;border-radius:999px;padding:2px 8px}
+.avail-filter button.active{color:#fff;border-color:transparent}
+.avail-filter button.active b{background:rgba(255,255,255,.25);color:#fff}
+.avail-filter button[data-avail="all"].active{background:#44505f}
+.avail-filter button[data-avail="available"].active{background:#16a34a}
+.avail-filter button[data-avail="unavailable"].active{background:#dc2626}

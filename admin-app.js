@@ -259,6 +259,7 @@ function setMultiSelectValue(wrap,val){
 let products=[],editing=null;
 let productsPage=1, ordersPage=1;
 let lowStockFilter=false;
+let availFilter="all"; // all | available | unavailable
 const ITEMS_PER_PAGE=10;
 const selectedProducts=new Set(), selectedOrders=new Set();
 let orderSearchQuery="", orderStatusFilter="all";
@@ -1357,9 +1358,24 @@ function getFilteredProducts(){
     const hay=[p.name,p.category,p.description,p.id].map(v=>String(v||"").toLowerCase()).join(" ");
     if(q && !hay.includes(q))return false;
     if(lowStockFilter && Number(p.stock||0)>5)return false;
+    if(availFilter==="available" && !isProductAvailable(p))return false;
+    if(availFilter==="unavailable" && isProductAvailable(p))return false;
     return true;
   }).sort((a,b)=>(b.createdAt?.seconds||b._localCreatedAtSeconds||0)-(a.createdAt?.seconds||a._localCreatedAtSeconds||0));
 }
+// المنتج «متوفر» = منشور في المتجر (published!==false) وفيه مخزون (>0)؛ وإلا فهو «غير متوفر» (نفد المخزون أو غير منشور)
+function isProductAvailable(p){return p.published!==false && Number(p.stock||0)>0;}
+function updateAvailCounts(){
+  const list=Array.isArray(products)?products:[];
+  const a=list.filter(isProductAvailable).length;
+  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=Number(v).toLocaleString("ar-DZ");};
+  set("availCountAll",list.length);set("availCountYes",a);set("availCountNo",list.length-a);
+  document.querySelectorAll("#availFilterBar [data-avail]").forEach(b=>b.classList.toggle("active",b.dataset.avail===availFilter));
+}
+window.setAvailFilter=function(mode){
+  availFilter=(mode==="available"||mode==="unavailable")?mode:"all";
+  productsPage=1; render();
+};
 window.toggleLowStockFilter=function(){
   lowStockFilter=!lowStockFilter;
   const btn=document.getElementById("lowStockFilterBtn");
@@ -2599,6 +2615,7 @@ window.prepareMarketplaceListing=function(id,openSetup){
 
 window.render=()=>{
   if(!listBox||!searchInput)return;
+  updateAvailCounts();
   const filtered=getFilteredProducts();
   const totalPages=Math.max(1,Math.ceil(filtered.length/ITEMS_PER_PAGE));
   if(productsPage>totalPages)productsPage=totalPages;
