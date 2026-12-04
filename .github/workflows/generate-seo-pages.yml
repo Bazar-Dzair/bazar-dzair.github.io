@@ -3,6 +3,11 @@ name: Generate SEO product and category pages
 on:
   # تشغيل يدوي، وهو أيضًا ما يستدعيه الـ Worker تلقائيًا بعد حفظ البانر من لوحة التحكم
   workflow_dispatch:
+    inputs:
+      fresh:
+        description: 'تغييرات المنتجات من لوحة التحكم (JSON) يرسلها الـ Worker تلقائيًا'
+        required: false
+        default: ''
   schedule:
     - cron: '17 */6 * * *'
   # إعادة التوليد تلقائيًا عند رفع أي ملف تعتمد عليه الصفحات المولَّدة (السكربت نفسه، أو قالب product.html
@@ -35,6 +40,34 @@ jobs:
           ref: main
           fetch-depth: 0
 
+      # يُنشر تعديل المنتج (عنوان/صورة/سعر/حذف) خلال دقيقة أو دقيقتين: نكتبه في fresh.json ونرفعه فورًا،
+      # دون أي قراءة من Firestore، فلا يتأثر بحصة Spark ولا بانتظار الـ cron. الصفحة الرئيسية تقرأ fresh.json فوق catalog.json.
+      - name: Apply fresh product changes (no Firestore reads)
+        env:
+          FRESH_INPUT: ${{ github.event.inputs.fresh }}
+        run: |
+          if [ -z "$FRESH_INPUT" ]; then
+            echo 'No fresh input.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          python3 scripts/apply_fresh.py
+          git add fresh.json
+          if git diff --cached --quiet; then
+            echo 'fresh.json unchanged.'
+            exit 0
+          fi
+          git commit -m 'chore: publish fresh product changes'
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            git pull --rebase origin main
+          done
+          echo 'Failed to push fresh.json after 3 attempts.' >&2
+          exit 1
+
       - name: Generate and commit static SEO pages from Firestore
         run: |
           git config user.name 'github-actions[bot]'
@@ -58,7 +91,9 @@ jobs:
             # fr/ مُضاف هنا: مرحلة 2 من إصلاح SEO الفرنسية تولّد /fr/product/<slug>/ (نسخة
           # فرنسية ثابتة حقيقية من صفحة المنتج). بدون إضافته هنا لن تُدفَع هذه الملفات
           # المولَّدة أبدًا إلى main رغم إنشائها محليًا في كل تشغيل.
-          git add index.html catalog.json product product-category fr latest feed.xml sitemap.xml sitemap-bazar.xml sitemap-products.xml sitemap-categories.xml merchant-feed.xml
+          # التوليد نجح (Firestore قُرئ): catalog.json صار يحوي كل التعديلات، فنفرّغ fresh.json.
+            python3 scripts/apply_fresh.py --clear
+          git add fresh.json index.html catalog.json product product-category fr latest feed.xml sitemap.xml sitemap-bazar.xml sitemap-products.xml sitemap-categories.xml merchant-feed.xml
             git rm -r --cached --ignore-unmatch category >/dev/null 2>&1 || true
 
             if git diff --cached --quiet; then
