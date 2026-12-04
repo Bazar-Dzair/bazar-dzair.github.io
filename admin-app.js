@@ -243,7 +243,7 @@ window.updateDeliveryMethodUI=function(){ const isSpecial=isSpecialDeliverySelec
 };
 // «أسعار خاصة»: خيار مستقل — سعر التوصيل من جدول «أسعار التوصيل ← أسعار خاصة» (69 ولاية). يُحفظ deliveryMethod="special" فقط.
 function isSpecialDeliverySelected(){return !!(deliveryMethodSpecialRadio&&deliveryMethodSpecialRadio.checked);}
-const BZ_CARRIER_KEYS=["yalidine","guepexkazi","transport"];
+const BZ_CARRIER_KEYS=["yalidine","guepexkazi","transport","sapex"];
 function selectedCarrierKey(){const r=document.querySelector('input[name="deliveryMethod"]:checked');return r&&BZ_CARRIER_KEYS.includes(r.value)?r.value:null;}
 function isYalidineDeliverySelected(){return !!selectedCarrierKey();}
 function currentDeliveryMethod(){ if(isSpecialDeliverySelected()) return "special"; {const ck=selectedCarrierKey(); if(ck) return ck;}
@@ -2731,7 +2731,7 @@ function renderTransportInfoEditor(){
   wrap.querySelector("#transportInfoFr").addEventListener("input",e=>{ productTransportInfo.fr=e.target.value; });
 }
 function newAddonId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
-function addonsEditorVisible(){ return ["guepexkazi","transport"].includes(currentDeliveryMethod()); }
+function addonsEditorVisible(){ return ["guepexkazi","transport","sapex"].includes(currentDeliveryMethod()); }
 function escAddon(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function renderAddonsEditor(){
   const wrap=document.getElementById("addonsEditorWrap");
@@ -2879,7 +2879,7 @@ window.save=async()=>{
     description_fr:descriptionFrInput?.value.trim()||"",
     colors:productColors.slice(),
      transportInfo:(currentDeliveryMethod()==="transport")?{ar:String(productTransportInfo.ar||"").trim(),fr:String(productTransportInfo.fr||"").trim()}:{ar:"",fr:""},
-     addons:(["guepexkazi","transport"].includes(currentDeliveryMethod()))?productAddons.filter(x=>String(x.nameAr||"").trim()).map(x=>({id:String(x.id),nameAr:String(x.nameAr).trim(),nameFr:String(x.nameFr||"").trim(),price:Number(x.price)||0})):[],
+     addons:(["guepexkazi","transport","sapex"].includes(currentDeliveryMethod()))?productAddons.filter(x=>String(x.nameAr||"").trim()).map(x=>({id:String(x.id),nameAr:String(x.nameAr).trim(),nameFr:String(x.nameFr||"").trim(),price:Number(x.price)||0})):[],
     sizes:productSizes.slice(),
     shoeSizes:productShoeSizes.slice(),
     deliveryMethod:currentDeliveryMethod(),
