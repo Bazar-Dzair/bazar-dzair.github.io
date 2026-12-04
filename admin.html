@@ -261,12 +261,13 @@
 </div>
 </div>
 </div>
-<div class="orders-tabs" id="ordersTabs" role="tablist"><button type="button" data-tab="جديد" onclick="window.setOrderStatusFilter('جديد')">🆕 جديدة <span class="ot-count" id="otCountNew">0</span></button><button type="button" data-tab="قيد المعالجة" onclick="window.setOrderStatusFilter('قيد المعالجة')">⏳ قيد المعالجة <span class="ot-count" id="otCountProcessing">0</span></button><button type="button" data-tab="مكتملة" onclick="window.setOrderStatusFilter('مكتملة')">✅ مكتملة <span class="ot-count" id="otCountCompleted">0</span></button><button type="button" data-tab="ملغية" onclick="window.setOrderStatusFilter('ملغية')">❌ ملغية <span class="ot-count" id="otCountCancelled">0</span></button><button type="button" data-tab="غير مكتملة" onclick="window.setOrderStatusFilter('غير مكتملة')">📞 غير مكتملة <span class="ot-count" id="otCountAbandoned">0</span></button></div>
-<div class="stats-grid">
-<div class="stat-card"><span class="stat-icon purple">📦</span><div><small>إجمالي الطلبات</small><strong id="ordersStatTotal">0</strong><span class="stat-unit">كل الطلبات</span></div></div>
-<div class="stat-card"><span class="stat-icon green">✅</span><div><small>مكتملة</small><strong id="ordersStatCompleted">0</strong><span class="stat-unit">طلب</span></div></div>
-<div class="stat-card"><span class="stat-icon orange">⏳</span><div><small>قيد المعالجة</small><strong id="ordersStatProcessing">0</strong><span class="stat-unit">طلب</span></div></div>
-<div class="stat-card"><span class="stat-icon red">❌</span><div><small>ملغية</small><strong id="ordersStatCancelled">0</strong><span class="stat-unit">طلبية</span></div></div>
+<div class="ostats" id="ordersStats" role="group" aria-label="تصفية الطلبات حسب الحالة">
+<button type="button" class="ostat" data-status="جديد" aria-pressed="false" style="--c:#2563eb;--bg:#eff5ff;--ring:#2563eb26" onclick="window.setOrderStatusFilter('جديد')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">🆕</span><span class="ostat-label">طلبيات جديدة</span></span><strong class="ostat-num" id="ordersStatNew">0</strong><span class="ostat-sub">بانتظار التأكيد</span></button>
+<button type="button" class="ostat" data-status="غير مكتملة" aria-pressed="false" style="--c:#7c3aed;--bg:#f5f0ff;--ring:#7c3aed26" onclick="window.setOrderStatusFilter('غير مكتملة')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">📞</span><span class="ostat-label">طلبيات متروكة</span></span><strong class="ostat-num" id="ordersStatAbandoned">0</strong><span class="ostat-sub">غير مكتملة — تحتاج اتصالًا</span></button>
+<button type="button" class="ostat" data-status="قيد المعالجة" aria-pressed="false" style="--c:#d97706;--bg:#fff6e5;--ring:#d9770626" onclick="window.setOrderStatusFilter('قيد المعالجة')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">⏳</span><span class="ostat-label">قيد المعالجة</span></span><strong class="ostat-num" id="ordersStatProcessing">0</strong><span class="ostat-sub">طلب قيد التنفيذ</span></button>
+<button type="button" class="ostat" data-status="مكتملة" aria-pressed="false" style="--c:#16a34a;--bg:#ecfaf1;--ring:#16a34a26" onclick="window.setOrderStatusFilter('مكتملة')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">✅</span><span class="ostat-label">مكتملة</span></span><strong class="ostat-num" id="ordersStatCompleted">0</strong><span class="ostat-sub">طلب مُسلَّم</span></button>
+<button type="button" class="ostat" data-status="ملغية" aria-pressed="false" style="--c:#dc2626;--bg:#feeeee;--ring:#dc262626" onclick="window.setOrderStatusFilter('ملغية')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">❌</span><span class="ostat-label">ملغية</span></span><strong class="ostat-num" id="ordersStatCancelled">0</strong><span class="ostat-sub">طلبية ملغاة</span></button>
+<button type="button" class="ostat" data-status="all" aria-pressed="false" style="--c:#475569;--bg:#f1f5f9;--ring:#47556926" onclick="window.setOrderStatusFilter('all')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">📦</span><span class="ostat-label">كل الطلبات</span></span><strong class="ostat-num" id="ordersStatTotal">0</strong><span class="ostat-sub">إجمالي الطلبات</span></button>
 </div>
 <div class="panel">
 <div class="orders-toolbar">
@@ -452,7 +453,7 @@
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
 <script src="admin-init.js?v=3c7e36ca"></script>
-<script src="admin-app.js?v=688d2d51" type="module"></script>
+<script src="admin-app.js?v=cee14828" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>

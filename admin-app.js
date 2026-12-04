@@ -789,20 +789,20 @@ function abandonedOrderRowHtml(a){
     </div>`;
 }
 function renderOrdersStats(all){
-  const total=all.length;
-  const completed=all.filter(o=>String(o.status||"")==="مكتملة").length;
-  const cancelled=all.filter(o=>String(o.status||"")==="ملغية").length;
-  const processing=Math.max(0,total-completed-cancelled);
   const set=(id,v)=>{const el=document.getElementById(id); if(el) el.textContent=Number(v).toLocaleString("ar-DZ");};
-  set("ordersStatTotal",total); set("ordersStatCompleted",completed); set("ordersStatCancelled",cancelled); set("ordersStatProcessing",processing);
-  // عدّادات تبويبات الحالات (تطابق الفلترة الفعلية حالةً بحالة)
   const stOf=o=>String(o.status||"جديد").trim();
-  set("otCountNew",all.filter(o=>stOf(o)==="جديد").length);
-  set("otCountProcessing",all.filter(o=>stOf(o)==="قيد المعالجة").length);
-  set("otCountCompleted",all.filter(o=>stOf(o)==="مكتملة").length);
-  set("otCountCancelled",all.filter(o=>stOf(o)==="ملغية").length);
-  try{ set("otCountAbandoned",(Array.isArray(abandonedList)?abandonedList:[]).filter(a=>!abandonedCompleted(a)).length); }catch(_e){}
-  document.querySelectorAll("#ordersTabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===orderStatusFilter));
+  let ab=0; try{ ab=(Array.isArray(abandonedList)?abandonedList:[]).filter(a=>!abandonedCompleted(a)).length; }catch(_e){}
+  set("ordersStatTotal",all.length);
+  set("ordersStatNew",all.filter(o=>stOf(o)==="جديد").length);
+  set("ordersStatProcessing",all.filter(o=>stOf(o)==="قيد المعالجة").length);
+  set("ordersStatCompleted",all.filter(o=>stOf(o)==="مكتملة").length);
+  set("ordersStatCancelled",all.filter(o=>stOf(o)==="ملغية").length);
+  set("ordersStatAbandoned",ab);
+  document.querySelectorAll("#ordersStats .ostat").forEach(b=>{
+    const on=b.dataset.status===orderStatusFilter;
+    b.classList.toggle("active",on); b.setAttribute("aria-pressed",on?"true":"false");
+    if(b.dataset.status==="غير مكتملة") b.dataset.alert=ab>0?"1":"0";
+  });
 }
 function renderOrders(){
   const box=document.getElementById("orders"); if(!box)return;
@@ -812,8 +812,12 @@ function renderOrders(){
   const totalPages=Math.max(1,Math.ceil(rows.length/ITEMS_PER_PAGE));
   if(ordersPage>totalPages)ordersPage=totalPages;
   if(!rows.length){
-    box.innerHTML = all.length
-      ? '<div class="empty-card">🔎<b>لا توجد نتائج مطابقة</b><span>جرّب تعديل البحث أو الفلتر.</span></div>'
+    const searching=String(orderSearchQuery||"").trim()!=="";
+    box.innerHTML = searching
+      ? '<div class="empty-card">🔎<b>لا توجد نتائج مطابقة</b><span>جرّب تعديل البحث.</span></div>'
+      : orderStatusFilter==="جديد" ? '<div class="empty-card">🎉<b>لا توجد طلبيات جديدة</b><span>كل الطلبات الجديدة تمت معالجتها. عند وصول طلب سيظهر هنا.</span></div>'
+      : orderStatusFilter==="غير مكتملة" ? '<div class="empty-card">📞<b>لا توجد طلبيات متروكة</b><span>تظهر هنا طلبات زبائن كتبوا اسمهم ورقمهم ثم غادروا دون تأكيد الطلب.</span></div>'
+      : all.length ? '<div class="empty-card">🔎<b>لا توجد طلبات في هذه الحالة</b><span>اختر حالة أخرى من البطاقات أعلاه.</span></div>'
       : '<div class="empty-card">🛒<b>لا توجد طلبات</b><span>عند وصول طلب جديد سيظهر هنا.</span></div>';
     renderPagination("ordersPagination",1,0,"ordersPage"); updateBulkUi("orders"); return;
   }
