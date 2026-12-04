@@ -1492,12 +1492,17 @@ if site_settings is None:
     print('Homepage banner: settings/site unavailable, keeping the current banner unchanged.')
 else:
     banner_url = str(site_settings.get('bannerUrl') or '').strip()
-    home_banner = cld_opt(banner_url) if re.match(r'^https://', banner_url) else (SITE + 'logo.svg')
-    home = replace_tag_attr(home, 'homeOgImage', 'content', home_banner)
-    home = replace_tag_attr(home, 'homeTwitterImage', 'content', home_banner)
-    home = replace_tag_attr(home, 'heroImg', 'src', home_banner)
-    home = apply_hero_responsive(home, home_banner)
-    print(f'Homepage banner set to: {home_banner}')
+    if not re.match(r'^https://', banner_url):
+        # لا يوجد رابط بانر صالح في Firestore (لم يُحفظ بعد، أو فشل حفظه من الأدمن). لا نستبدل البانر الحالي
+        # بشعار احتياطي: كان هذا يمسح البانر الصحيح من index.html عند أول تشغيل ناجح للتوليد.
+        print('Homepage banner: no valid bannerUrl in settings/site, keeping the current banner unchanged.')
+    else:
+        home_banner = cld_opt(banner_url)
+        home = replace_tag_attr(home, 'homeOgImage', 'content', home_banner)
+        home = replace_tag_attr(home, 'homeTwitterImage', 'content', home_banner)
+        home = replace_tag_attr(home, 'heroImg', 'src', home_banner)
+        home = apply_hero_responsive(home, home_banner)
+        print(f'Homepage banner set to: {home_banner}')
 
 home_index_path.write_text(home, encoding='utf-8')
 print(f'Injected {len(product_urls[:HOME_MAX_PRODUCTS])} static product cards and {len(home_cats_sorted)} static categories into index.html.')
