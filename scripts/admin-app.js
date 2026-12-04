@@ -3146,7 +3146,7 @@ window.bazarShowIdentity=async function(orderId){
     return;
   }
   const order=["id_front","id_back","warranty"];
-  const labels={id_front:"بطاقة التعريف (أمامي)",id_back:"بطاقة التعريف (خلفي)",warranty:"بطاقة الضمان"};
+  const labels={id_front:"بطاقة التعريف (الوجه الأمامي)",id_back:"بطاقة التعريف (خلفي)",warranty:"بطاقة الضمان"};
   items.sort((x,y)=>order.indexOf(x.slot)-order.indexOf(y.slot));
   let m=document.getElementById("bazarIdViewer");
   if(m) m.remove();

@@ -2104,9 +2104,7 @@ function bazarConfirmOrderIntent(){
 
 // ===== توثيق الهوية قبل تأكيد الطلب (لمنتجات آلات الآيس كريم فقط) =====
 const BAZAR_ID_SLOTS=[
-  {slot:"id_front",ar:"بطاقة التعريف (الوجه الأمامي)",fr:"Carte d’identité (recto)"},
-  {slot:"id_back",ar:"بطاقة التعريف (الوجه الخلفي)",fr:"Carte d’identité (verso)"},
-  {slot:"warranty",ar:"بطاقة الضمان",fr:"Carte de garantie"}
+  {slot:"id_front",ar:"بطاقة التعريف (الوجه الأمامي فقط)",fr:"Carte d’identité (recto uniquement)"}
 ];
 function bazarCompressImage(file){
   return new Promise((resolve,reject)=>{
@@ -2151,9 +2149,9 @@ function bazarCollectIdentity(){
     ov.innerHTML='<div style="background:#fff;border-radius:18px;max-width:440px;width:100%;max-height:92vh;overflow:auto;padding:20px 18px;direction:rtl;box-shadow:0 20px 60px rgba(0,0,0,.3)">'
       +'<div style="text-align:center;font-size:34px">🪪</div>'
       +'<h3 style="margin:6px 0 4px;text-align:center;font-size:18px;color:#1c2b40">التحقق من الهوية</h3>'
-      +'<p style="margin:0 0 14px;text-align:center;font-size:13px;color:#667085;line-height:1.7">لإتمام طلب آلة الآيس كريم نحتاج صور بطاقة التعريف وبطاقة الضمان. تُستعمل هذه الصور للتحقق من طلبك فقط.</p>'
+      +'<p style="margin:0 0 14px;text-align:center;font-size:13px;color:#667085;line-height:1.7">لتجهيز بطاقة الضمان الخاصة بآلة الآيس كريم (Machine Ice Cream) نحتاج صورة الوجه الأمامي لبطاقة التعريف الخاصة بك. تُستعمل الصورة لتجهيز بطاقة الضمان والتحقق من طلبك فقط.</p>'
       +rows
-      +'<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#344054;margin:6px 0 14px;line-height:1.6"><input type="checkbox" id="bazarIdConsent" style="margin-top:3px"><span>أوافق على استخدام هذه الصور للتحقق من هويتي وطلبي فقط.<br><span style="color:#98a2b3">J’accepte que ces photos servent uniquement à vérifier ma commande.</span></span></label>'
+      +'<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#344054;margin:6px 0 14px;line-height:1.6"><input type="checkbox" id="bazarIdConsent" style="margin-top:3px"><span>أوافق على استخدام هذه الصورة لتجهيز بطاقة الضمان والتحقق من طلبي فقط.<br><span style="color:#98a2b3">J’accepte que cette photo serve uniquement à préparer ma carte de garantie et vérifier ma commande.</span></span></label>'
       +'<div style="display:flex;gap:10px"><button type="button" data-act="cancel" style="flex:1;padding:12px;border-radius:12px;border:1px solid #d0d5dd;background:#f9fafb;font-weight:700;cursor:pointer">إلغاء</button>'
       +'<button type="button" data-act="ok" disabled style="flex:1;padding:12px;border-radius:12px;border:0;background:#16a34a;color:#fff;font-weight:700;opacity:.5;cursor:not-allowed">إرسال الطلب ✅</button></div>'
       +'</div>';
