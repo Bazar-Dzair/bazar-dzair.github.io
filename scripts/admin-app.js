@@ -996,6 +996,7 @@ function renderOrderDetail(o){
     ${ipRows}
     ${riskDetailRows(o)}
   `;
+  if(window.bazarRenderIdentityCard) window.bazarRenderIdentityCard(o);
   const img=findOrderProductImage(o.product);
   const lineTotal=Number(o.price||0)*Number(o.quantity||1);
   if(prodBox) prodBox.innerHTML=`
@@ -3134,6 +3135,43 @@ function escJs(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&
     window.updateDeliveryMethodUI=function(){ _u3.apply(this,arguments); try{ renderTransportInfoEditor(); }catch(e){} };
   }
 })();
+
+// ===== صورة الهوية داخل صفحة «تفاصيل الطلب» (تُجلب مباشرة من identity_docs بمعرّف الطلب) =====
+window.bazarFetchIdentity=async function(orderId){
+  const snap=await getDocs(query(collection(db,"identity_docs"),where("orderId","==",String(orderId))));
+  const items=[]; snap.forEach(d=>items.push(d.data()));
+  const order=["id_front","id_back","warranty"];
+  items.sort((x,y)=>order.indexOf(x.slot)-order.indexOf(y.slot));
+  return items;
+};
+window.bazarRenderIdentityCard=async function(o){
+  const card=document.getElementById("orderDetailIdentityCard");
+  const box=document.getElementById("orderDetailIdentity");
+  if(!card||!box||!o||!o.id) return;
+  card.classList.add("hidden"); box.innerHTML="";
+  const labels={id_front:"بطاقة التعريف (الوجه الأمامي)",id_back:"بطاقة التعريف (الوجه الخلفي)",warranty:"بطاقة الضمان"};
+  try{
+    const items=await window.bazarFetchIdentity(o.id);
+    if(window.__detailOrderId!==o.id) return;
+    if(!items.length){
+      if(o.identityVerified){
+        box.innerHTML='<div style="padding:12px;color:#b42318">⚠️ الطلب موسوم بالتوثيق لكن لا توجد صورة محفوظة له.</div>';
+        card.classList.remove("hidden");
+      }
+      return;
+    }
+    box.innerHTML='<div style="font-size:12px;color:#b42318;margin-bottom:10px">⚠️ بيانات حساسة: للاطلاع فقط ولا تُنشر أو تُشارك.</div>'
+      +items.map(it=>'<div style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">'+esc(labels[it.slot]||it.slot)+'</div>'
+        +'<img src="'+esc(it.data)+'" alt="" style="width:100%;max-width:520px;border-radius:12px;border:1px solid #e5e7eb;display:block">'
+        +'<a href="'+esc(it.data)+'" download="id-'+esc(String(o.id).slice(0,8))+'-'+esc(it.slot)+'.jpg" class="edit-cat" style="display:inline-block;margin-top:8px;text-decoration:none">⬇️ تحميل الصورة</a></div>').join("");
+    card.classList.remove("hidden");
+  }catch(e){
+    if(window.__detailOrderId!==o.id) return;
+    const code=(e&&e.code)||(e&&e.message)||String(e);
+    box.innerHTML='<div style="padding:12px;color:#b42318;line-height:1.8">⚠️ تعذر قراءة صورة الهوية ('+esc(code)+').<br>إن كان الخطأ <b>permission-denied</b> فقواعد Firestore لم تُنشر بعد: انشر محتوى <code>firestore.rules</code> من Firebase Console ← Firestore ← Rules.</div>';
+    card.classList.remove("hidden");
+  }
+};
 
 // ===== عرض صور الهوية وبطاقة الضمان لطلب معيّن (قراءة فقط) =====
 window.bazarShowIdentity=async function(orderId){
