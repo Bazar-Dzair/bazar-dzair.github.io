@@ -747,7 +747,8 @@ function getFilteredOrders(){
 // الطلبات غير المكتملة المفتوحة (لم يُعلَّم «تم التواصل» ولم يُكمل الزبون طلبه) تظهر داخل قائمة الطلبات بعلامة حمراء.
 function abandonedAsOrderRows(){
   if(!Array.isArray(abandonedList)||!abandonedList.length)return[];
-  if(orderStatusFilter!=="all"&&orderStatusFilter!=="غير مكتملة")return[];
+  // تظهر في: «كل الطلبات» و«جديدة» (التبويب الافتراضي) و«غير مكتملة»
+  if(orderStatusFilter!=="all"&&orderStatusFilter!=="جديد"&&orderStatusFilter!=="غير مكتملة")return[];
   const q=String(orderSearchQuery||"").trim().toLowerCase();
   return abandonedList.filter(a=>!abandonedCompleted(a)).filter(a=>{
     if(!q)return true;
@@ -800,6 +801,7 @@ function renderOrdersStats(all){
   set("otCountProcessing",all.filter(o=>stOf(o)==="قيد المعالجة").length);
   set("otCountCompleted",all.filter(o=>stOf(o)==="مكتملة").length);
   set("otCountCancelled",all.filter(o=>stOf(o)==="ملغية").length);
+  try{ set("otCountAbandoned",(Array.isArray(abandonedList)?abandonedList:[]).filter(a=>!abandonedCompleted(a)).length); }catch(_e){}
   document.querySelectorAll("#ordersTabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===orderStatusFilter));
 }
 function renderOrders(){
