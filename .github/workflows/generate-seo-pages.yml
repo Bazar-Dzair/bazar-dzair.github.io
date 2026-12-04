@@ -40,8 +40,8 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      # يُنشر تعديل المنتج (عنوان/صورة/سعر/حذف) خلال دقيقة أو دقيقتين: نكتبه في fresh.json ونرفعه فورًا،
-      # دون أي قراءة من Firestore، فلا يتأثر بحصة Spark ولا بانتظار الـ cron. الصفحة الرئيسية تقرأ fresh.json فوق catalog.json.
+      # تعديل منتج من الأدمن (عنوان/صورة/سعر/حذف) يُكتب في fresh.json ويُرفع فورًا بلا قراءة Firestore،
+      # والصفحة الرئيسية تقرأه فوق catalog.json. لا يعيد توليد أي صفحة.
       - name: Apply fresh product changes (no Firestore reads)
         env:
           FRESH_INPUT: ${{ github.event.inputs.fresh }}
@@ -91,8 +91,7 @@ jobs:
             # fr/ مُضاف هنا: مرحلة 2 من إصلاح SEO الفرنسية تولّد /fr/product/<slug>/ (نسخة
           # فرنسية ثابتة حقيقية من صفحة المنتج). بدون إضافته هنا لن تُدفَع هذه الملفات
           # المولَّدة أبدًا إلى main رغم إنشائها محليًا في كل تشغيل.
-          # التوليد نجح (Firestore قُرئ): catalog.json صار يحوي كل التعديلات، فنفرّغ fresh.json.
-            python3 scripts/apply_fresh.py --clear
+          python3 scripts/apply_fresh.py --clear
           git add fresh.json index.html catalog.json product product-category fr latest feed.xml sitemap.xml sitemap-bazar.xml sitemap-products.xml sitemap-categories.xml merchant-feed.xml
             git rm -r --cached --ignore-unmatch category >/dev/null 2>&1 || true
 
