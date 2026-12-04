@@ -2151,7 +2151,7 @@ function bazarCollectIdentity(){
     ov.id="bazarIdOverlay";
     ov.setAttribute("role","dialog");
     ov.setAttribute("aria-modal","true");
-    ov.style.cssText="position:fixed;inset:0;z-index:99999;background:#000;color:#fff;display:flex;flex-direction:column;font-family:inherit;direction:rtl;height:100vh;height:100dvh";
+    ov.style.cssText="position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:#000;color:#fff;display:flex;flex-direction:column;font-family:inherit;direction:rtl;height:100vh;height:100dvh";
     const corner=(pos)=>'<span style="position:absolute;width:34px;height:34px;border:5px solid #fff;'+pos+'"></span>';
     ov.innerHTML=
       '<div style="flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:14px 18px">'
@@ -2159,8 +2159,8 @@ function bazarCollectIdentity(){
         +'<button type="button" data-act="help" style="background:none;border:0;color:#fff;font-size:17px;font-weight:600;cursor:pointer;padding:4px 8px">مساعدة</button>'
       +'</div>'
       +'<div id="bzIdStage" style="position:relative;flex:1 1 auto;min-height:0;border-radius:26px;overflow:hidden;background:#111;margin:0 2px">'
-        +'<video id="bzIdVideo" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>'
-        +'<img id="bzIdShot" alt="" style="display:none;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000">'
+        +'<video id="bzIdVideo" playsinline muted autoplay style="position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;object-fit:cover"></video>'
+        +'<img id="bzIdShot" alt="" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;object-fit:contain;background:#000">'
         +'<div id="bzIdFrame" style="position:absolute;left:50%;top:44%;width:88%;max-height:70%;aspect-ratio:1.586;transform:translate(-50%,-50%);border-radius:18px;box-shadow:0 0 0 200vmax rgba(0,0,0,.45)">'
           +corner("top:-10px;left:-10px;border-right:0;border-bottom:0;border-top-left-radius:24px")
           +corner("top:-10px;right:-10px;border-left:0;border-bottom:0;border-top-right-radius:24px")
@@ -2168,15 +2168,15 @@ function bazarCollectIdentity(){
           +corner("bottom:-10px;right:-10px;border-left:0;border-top:0;border-bottom-right-radius:24px")
         +'</div>'
         +'<div id="bzIdCaption" style="position:absolute;left:0;right:0;bottom:7%;text-align:center;font-size:22px;font-weight:700;text-shadow:0 2px 8px rgba(0,0,0,.8);padding:0 16px">ضع بطاقة هويتك في الإطار<div style="font-size:13px;font-weight:500;margin-top:6px;opacity:.9">الوجه الأمامي فقط</div></div>'
-        +'<div id="bzIdMsg" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;padding:28px;line-height:1.9;font-size:16px;background:rgba(0,0,0,.85)"></div>'
-        +'<div id="bzIdHelp" style="display:none;position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;padding:28px;line-height:2;font-size:16px;background:rgba(0,0,0,.88)">ضع الوجه الأمامي لبطاقة التعريف داخل الإطار، في مكان مضاء، وتأكد أن الاسم والصورة واضحان دون انعكاس ضوء.<br>تُستعمل الصورة لتجهيز بطاقة الضمان الخاصة بآلة الآيس كريم فقط.<br><button type="button" data-act="helpclose" style="margin-top:14px;padding:10px 22px;border-radius:12px;border:0;background:#fff;color:#111;font-weight:700;cursor:pointer">حسنًا</button></div>'
+        +'<div id="bzIdMsg" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;align-items:center;justify-content:center;text-align:center;padding:28px;line-height:1.9;font-size:16px;background:rgba(0,0,0,.85)"></div>'
+        +'<div id="bzIdHelp" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;align-items:center;justify-content:center;text-align:center;padding:28px;line-height:2;font-size:16px;background:rgba(0,0,0,.88)">ضع الوجه الأمامي لبطاقة التعريف داخل الإطار، في مكان مضاء، وتأكد أن الاسم والصورة واضحان دون انعكاس ضوء.<br>تُستعمل الصورة لتجهيز بطاقة الضمان الخاصة بآلة الآيس كريم فقط.<br><button type="button" data-act="helpclose" style="margin-top:14px;padding:10px 22px;border-radius:12px;border:0;background:#fff;color:#111;font-weight:700;cursor:pointer">حسنًا</button></div>'
       +'</div>'
       +'<div id="bzIdBottom" style="flex:0 0 auto"></div>';
     document.body.appendChild(ov);
     const $=s=>ov.querySelector(s);
     const stage=$("#bzIdStage"), video=$("#bzIdVideo"), frame=$("#bzIdFrame"), shotImg=$("#bzIdShot"), caption=$("#bzIdCaption"), msg=$("#bzIdMsg"), help=$("#bzIdHelp"), bottom=$("#bzIdBottom");
     const stopStream=()=>{ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } video.srcObject=null; };
-    const finish=val=>{ if(finished) return; finished=true; stopStream(); document.removeEventListener("keydown",onKey); ov.remove(); resolve(val); };
+    const finish=val=>{ if(finished) return; finished=true; stopStream(); document.removeEventListener("keydown",onKey); window.removeEventListener("resize",fitFrame); ov.remove(); resolve(val); };
     const onKey=e=>{ if(e.key==="Escape") finish(null); };
     document.addEventListener("keydown",onKey);
 
@@ -2200,8 +2200,9 @@ function bazarCollectIdentity(){
         const consent=$("#bzIdConsent"), send=$('[data-act="send"]');
         consent.addEventListener("change",()=>{ send.disabled=!consent.checked; send.style.opacity=consent.checked?"1":".45"; send.style.cursor=consent.checked?"pointer":"not-allowed"; });
       }else{
-        bottom.style.cssText="padding:18px 18px 28px;display:flex;justify-content:center";
-        bottom.innerHTML='<label style="display:inline-block;padding:14px 22px;border-radius:14px;background:#fff;color:#111;font-weight:700;cursor:pointer">📷 التقاط أو اختيار صورة<input type="file" accept="image/*" capture="environment" id="bzIdFile" style="display:none"></label>';
+        bottom.style.cssText="padding:18px 18px 28px;display:flex;justify-content:center;flex-wrap:wrap";
+        bottom.innerHTML='<label style="display:inline-block;margin:4px;padding:14px 22px;border-radius:14px;background:#fff;color:#111;font-weight:700;cursor:pointer">📷 التقاط أو اختيار صورة<input type="file" accept="image/*" capture="environment" id="bzIdFile" style="display:none"></label>'
+          +'<button type="button" data-act="retrycam" style="margin:4px;padding:14px 22px;border-radius:14px;border:1px solid #6b7280;background:transparent;color:#fff;font-weight:700;cursor:pointer">إعادة المحاولة</button>';
         $("#bzIdFile").addEventListener("change",async e=>{
           const f=e.target.files&&e.target.files[0]; if(!f) return;
           try{ shot=await bazarCompressImage(f); shotImg.src=shot; setMode("review"); }
@@ -2213,21 +2214,56 @@ function bazarCollectIdentity(){
       msg.innerHTML=reason||"تعذّر فتح الكاميرا. اضغط الزر أدناه لالتقاط صورة الوجه الأمامي لبطاقة التعريف.";
       setMode("fallback");
     };
+    const fitFrame=()=>{ try{ if(window.CSS&&CSS.supports&&CSS.supports("aspect-ratio","1")) return; const w=frame.offsetWidth; if(w) frame.style.height=Math.round(w/1.586)+"px"; }catch(e){} };
+    window.addEventListener("resize",fitFrame);
+    const getMedia=constraints=>{
+      const md=navigator.mediaDevices;
+      if(md&&md.getUserMedia) return md.getUserMedia(constraints);
+      const legacy=navigator.getUserMedia||navigator.webkitGetUserMedia||navigator.mozGetUserMedia||navigator.msGetUserMedia;
+      if(!legacy) return Promise.reject(Object.assign(new Error("nocam"),{name:"NotSupportedError"}));
+      return new Promise((ok,no)=>legacy.call(navigator,constraints,ok,no));
+    };
+    const openStream=async()=>{
+      // محاولات متدرجة: كاميرا خلفية بدقة عالية ← كاميرا خلفية ← أي كاميرا (متصفحات وأجهزة قديمة)
+      const tries=[
+        {video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false},
+        {video:{facingMode:"environment"},audio:false},
+        {video:true,audio:false}
+      ];
+      let lastErr=null;
+      for(const c of tries){
+        try{ return await getMedia(c); }
+        catch(e){
+          lastErr=e;
+          if(e&&(e.name==="NotAllowedError"||e.name==="PermissionDeniedError"||e.name==="SecurityError"||e.name==="NotSupportedError")) break;
+        }
+      }
+      throw lastErr||new Error("nocam");
+    };
     const startCamera=async()=>{
-      setMode("cam");
+      setMode("cam"); fitFrame();
       try{
-        if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error("nocam");
-        stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}},audio:false});
+        if(window.isSecureContext===false) throw Object.assign(new Error("insecure"),{name:"SecurityError"});
+        stream=await openStream();
         if(finished){ stopStream(); return; }
-        video.srcObject=stream;
-        await video.play().catch(()=>{});
+        video.setAttribute("playsinline",""); video.setAttribute("webkit-playsinline",""); video.muted=true;
+        if("srcObject" in video) video.srcObject=stream;
+        else video.src=(window.URL||window.webkitURL).createObjectURL(stream);
+        try{ await video.play(); }catch(e){}
+        setTimeout(fitFrame,50);
       }catch(e){
-        const denied=e&&(e.name==="NotAllowedError"||e.name==="SecurityError");
-        showFallback(denied?"لم يُسمح بالكاميرا. فعّل إذن الكاميرا للموقع من إعدادات المتصفح، أو التقط الصورة بالزر أدناه.":null);
+        const n=e&&e.name;
+        const denied=n==="NotAllowedError"||n==="PermissionDeniedError";
+        let m;
+        if(denied) m="لم يُسمح للموقع باستعمال الكاميرا.<br>اضغط 🔒 بجانب رابط الموقع ← الأذونات ← الكاميرا ← سماح، ثم اضغط «إعادة المحاولة». أو التقط الصورة بالزر أدناه.";
+        else if(n==="NotFoundError"||n==="DevicesNotFoundError") m="لم يتم العثور على كاميرا في هذا الجهاز. استعمل الزر أدناه لاختيار صورة.";
+        else if(n==="NotReadableError"||n==="TrackStartError") m="الكاميرا مستعملة من تطبيق آخر. أغلق التطبيقات الأخرى ثم أعد المحاولة، أو استعمل الزر أدناه.";
+        else m="تعذّر فتح الكاميرا داخل هذا المتصفح. اضغط الزر أدناه لالتقاط صورة الوجه الأمامي لبطاقة التعريف.";
+        showFallback(m);
       }
     };
     const capture=()=>{
-      if(!video.videoWidth||!video.videoHeight) return;
+      if(!video.videoWidth||!video.videoHeight){ toast("الكاميرا تُجهَّز، انتظر لحظة ثم أعد الضغط",2500); return; }
       const sr=stage.getBoundingClientRect(), fr=frame.getBoundingClientRect();
       const vw=video.videoWidth, vh=video.videoHeight;
       const k=Math.max(sr.width/vw,sr.height/vh);
@@ -2247,7 +2283,7 @@ function bazarCollectIdentity(){
       else if(act==="help") help.style.display="flex";
       else if(act==="helpclose") help.style.display="none";
       else if(act==="shoot") capture();
-      else if(act==="retake"){ shot=null; startCamera(); }
+      else if(act==="retake"||act==="retrycam"){ shot=null; startCamera(); }
       else if(act==="send"){ if(b.disabled||!shot) return; finish([{slot:"id_front",data:shot}]); }
     });
     startCamera();
