@@ -1310,6 +1310,8 @@ const opts=computeDeliveryOptions(w);
 const chosen=selectedDeliveryType&&opts[selectedDeliveryType]?opts[selectedDeliveryType]:null;
 if(!chosen){toast(pt("toast_delivery_unavailable"),4500);bazarFlagField("wilaya");return}
 if(!(await bazarConfirmOrderIntent())) return; // تأكيد نية الشراء قبل الإرسال
+  let identityImgs=null;
+  if(product&&product.identityCheck===true){ identityImgs=await bazarCollectIdentity(); if(!identityImgs) return; }
 const btn=document.querySelector(".confirm");window.__bazarSubmittingOrder=true;if(btn){btn.disabled=true;btn.style.opacity=".6";btn.style.pointerEvents="none"}
 try{
 const s=chosen.price;
@@ -1324,6 +1326,7 @@ const orderPayload={
   productId: product.firestoreId || product.id || "",
   quantity: quantity,
   addons: selectedAddonIds.slice(),
+  identity: identityImgs?identityImgs.map(x=>({slot:x.slot,data:x.data})):[],
   price: Number(product.price),
   shipping: s,
   deliveryType: deliveryTypeLabel,
@@ -2096,5 +2099,92 @@ function bazarConfirmOrderIntent(){
     document.body.appendChild(ov);
     const yes=ov.querySelector('[data-ans="yes"]');
     if(yes) yes.focus();
+  });
+}
+
+// ===== توثيق الهوية قبل تأكيد الطلب (لمنتجات آلات الآيس كريم فقط) =====
+const BAZAR_ID_SLOTS=[
+  {slot:"id_front",ar:"بطاقة التعريف (الوجه الأمامي)",fr:"Carte d’identité (recto)"},
+  {slot:"id_back",ar:"بطاقة التعريف (الوجه الخلفي)",fr:"Carte d’identité (verso)"},
+  {slot:"warranty",ar:"بطاقة الضمان",fr:"Carte de garantie"}
+];
+function bazarCompressImage(file){
+  return new Promise((resolve,reject)=>{
+    const fr=new FileReader();
+    fr.onerror=()=>reject(new Error("read"));
+    fr.onload=()=>{
+      const img=new Image();
+      img.onerror=()=>reject(new Error("decode"));
+      img.onload=()=>{
+        const attempts=[[1280,0.72],[960,0.6],[800,0.5]];
+        for(const [max,q] of attempts){
+          const k=Math.min(1,max/Math.max(img.width,img.height));
+          const c=document.createElement("canvas");
+          c.width=Math.max(1,Math.round(img.width*k));
+          c.height=Math.max(1,Math.round(img.height*k));
+          c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+          const url=c.toDataURL("image/jpeg",q);
+          if(url.length<=600000) return resolve(url);
+        }
+        reject(new Error("too_large"));
+      };
+      img.src=fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+function bazarCollectIdentity(){
+  return new Promise(resolve=>{
+    if(document.getElementById("bazarIdOverlay")) return resolve(null);
+    const picks={};
+    const ov=document.createElement("div");
+    ov.id="bazarIdOverlay";
+    ov.setAttribute("role","dialog");
+    ov.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);display:flex;align-items:center;justify-content:center;padding:14px;font-family:inherit";
+    const rows=BAZAR_ID_SLOTS.map(s=>
+      '<div style="border:1px dashed #cbd5e1;border-radius:14px;padding:10px;margin-bottom:10px;text-align:center">'
+      +'<div style="font-weight:700;font-size:14px;color:#1c2b40;margin-bottom:6px">'+s.ar+' <span style="color:#98a2b3;font-size:12px">· '+s.fr+'</span></div>'
+      +'<img data-prev="'+s.slot+'" alt="" style="display:none;max-width:100%;max-height:160px;border-radius:10px;margin:0 auto 6px">'
+      +'<label style="display:inline-block;padding:10px 14px;border-radius:10px;background:#fff4ec;color:#cc4400;font-weight:700;cursor:pointer">📷 التقاط أو اختيار صورة'
+      +'<input type="file" accept="image/*" capture="environment" data-slot="'+s.slot+'" style="display:none"></label>'
+      +'</div>').join("");
+    ov.innerHTML='<div style="background:#fff;border-radius:18px;max-width:440px;width:100%;max-height:92vh;overflow:auto;padding:20px 18px;direction:rtl;box-shadow:0 20px 60px rgba(0,0,0,.3)">'
+      +'<div style="text-align:center;font-size:34px">🪪</div>'
+      +'<h3 style="margin:6px 0 4px;text-align:center;font-size:18px;color:#1c2b40">التحقق من الهوية</h3>'
+      +'<p style="margin:0 0 14px;text-align:center;font-size:13px;color:#667085;line-height:1.7">لإتمام طلب آلة الآيس كريم نحتاج صور بطاقة التعريف وبطاقة الضمان. تُستعمل هذه الصور للتحقق من طلبك فقط.</p>'
+      +rows
+      +'<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#344054;margin:6px 0 14px;line-height:1.6"><input type="checkbox" id="bazarIdConsent" style="margin-top:3px"><span>أوافق على استخدام هذه الصور للتحقق من هويتي وطلبي فقط.<br><span style="color:#98a2b3">J’accepte que ces photos servent uniquement à vérifier ma commande.</span></span></label>'
+      +'<div style="display:flex;gap:10px"><button type="button" data-act="cancel" style="flex:1;padding:12px;border-radius:12px;border:1px solid #d0d5dd;background:#f9fafb;font-weight:700;cursor:pointer">إلغاء</button>'
+      +'<button type="button" data-act="ok" disabled style="flex:1;padding:12px;border-radius:12px;border:0;background:#16a34a;color:#fff;font-weight:700;opacity:.5;cursor:not-allowed">إرسال الطلب ✅</button></div>'
+      +'</div>';
+    document.body.appendChild(ov);
+    const okBtn=ov.querySelector('[data-act="ok"]');
+    const consent=ov.querySelector("#bazarIdConsent");
+    const refresh=()=>{
+      const ready=BAZAR_ID_SLOTS.every(s=>picks[s.slot])&&consent.checked;
+      okBtn.disabled=!ready;
+      okBtn.style.opacity=ready?"1":".5";
+      okBtn.style.cursor=ready?"pointer":"not-allowed";
+    };
+    const close=val=>{ ov.remove(); resolve(val); };
+    consent.addEventListener("change",refresh);
+    ov.querySelectorAll('input[type=file]').forEach(inp=>inp.addEventListener("change",async()=>{
+      const f=inp.files&&inp.files[0];
+      if(!f) return;
+      try{
+        const data=await bazarCompressImage(f);
+        picks[inp.dataset.slot]=data;
+        const img=ov.querySelector('[data-prev="'+inp.dataset.slot+'"]');
+        img.src=data;
+        img.style.display="block";
+        refresh();
+      }catch(e){
+        toast("تعذر معالجة الصورة، جرّب صورة أخرى",4500);
+        inp.value="";
+      }
+    }));
+    okBtn.onclick=()=>{ if(okBtn.disabled) return; close(BAZAR_ID_SLOTS.map(s=>({slot:s.slot,data:picks[s.slot]}))); };
+    ov.querySelector('[data-act="cancel"]').onclick=()=>close(null);
+    ov.addEventListener("click",e=>{ if(e.target===ov) close(null); });
   });
 }

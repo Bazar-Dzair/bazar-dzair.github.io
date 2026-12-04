@@ -774,7 +774,7 @@ function abandonedOrderRowHtml(a){
       <div class="order-cell oc-select" onclick="event.stopPropagation()"></div>
       <div class="order-cell oc-num">—</div>
       <div class="order-cell oc-customer">${esc(a.customerName||"غير متوفر")}<br><small dir="ltr" style="color:#8a93a0">${esc(phone)}</small>${a.wilaya?`<br><small style="color:#8a93a0">${esc(a.wilaya)}</small>`:""}</div>
-      <div class="order-cell oc-product"><div class="order-product-cell">${img?`<img class="order-product-img" src="${esc(img)}" onerror="this.style.display='none'">`:`<span class="order-product-img ph">📦</span>`}<div><span class="order-product-name">${esc(a.product||"منتج غير محدد")}</span>${a.variant?`<br><small>${esc(a.variant)}</small>`:""}${a.addons?`<br><small>➕ ${esc(a.addons)}</small>`:""}</div></div></div>
+      <div class="order-cell oc-product"><div class="order-product-cell">${img?`<img class="order-product-img" src="${esc(img)}" onerror="this.style.display='none'">`:`<span class="order-product-img ph">📦</span>`}<div><span class="order-product-name">${esc(a.product||"منتج غير محدد")}</span>${a.variant?`<br><small>${esc(a.variant)}</small>`:""}${a.addons?`<br><small>➕ ${esc(a.addons)}</small>`:""}${a.identityVerified?`<br><button type="button" onclick="event.stopPropagation();bazarShowIdentity('${esc(a.id)}')" style="margin-top:4px;padding:5px 10px;border-radius:8px;border:1px solid #0f766e;background:#f0fdfa;color:#0f766e;font-weight:700;cursor:pointer">🪪 صور الهوية</button>`:""}</div></div></div>
       <div class="order-cell oc-qty">${Number(a.quantity||1)}</div>
       <div class="order-cell oc-total">${Number(a.total)>0?money(a.total):"—"}</div>
       <div class="order-cell oc-status">${abandonedBadgeHtml(a)}</div>
@@ -2878,6 +2878,7 @@ window.save=async()=>{
     description:descriptionInput?.value.trim()||"",
     description_fr:descriptionFrInput?.value.trim()||"",
     colors:productColors.slice(),
+     identityCheck:!!(document.getElementById("identityCheckToggle")&&document.getElementById("identityCheckToggle").checked),
      transportInfo:(currentDeliveryMethod()==="transport")?{ar:String(productTransportInfo.ar||"").trim(),fr:String(productTransportInfo.fr||"").trim()}:{ar:"",fr:""},
      addons:(["guepexkazi","transport","sapex"].includes(currentDeliveryMethod()))?productAddons.filter(x=>String(x.nameAr||"").trim()).map(x=>({id:String(x.id),nameAr:String(x.nameAr).trim(),nameFr:String(x.nameFr||"").trim(),price:Number(x.price)||0})):[],
     sizes:productSizes.slice(),
@@ -2983,7 +2984,8 @@ window.editProduct=id=>{
  descriptionInput.value=p.description||"";
  if(descriptionFrInput)descriptionFrInput.value=p.description_fr||"";
  // متوافق مع المنتجات القديمة (حقل hex بلون وحيد) والجديدة (حقل hexes بعدة ألوان مدموجة).
- productTransportInfo={ar:String((p.transportInfo&&p.transportInfo.ar)||""),fr:String((p.transportInfo&&p.transportInfo.fr)||"")};
+ const idToggle=document.getElementById("identityCheckToggle"); if(idToggle) idToggle.checked=(p.identityCheck===true);
+  productTransportInfo={ar:String((p.transportInfo&&p.transportInfo.ar)||""),fr:String((p.transportInfo&&p.transportInfo.fr)||"")};
   setTimeout(renderTransportInfoEditor,0);
   productAddons=Array.isArray(p.addons)?p.addons.filter(x=>x&&x.nameAr).map(x=>({id:String(x.id||newAddonId()),nameAr:String(x.nameAr),nameFr:String(x.nameFr||""),price:Number(x.price)||0})):[];
   setTimeout(renderAddonsEditor,0);
@@ -3132,3 +3134,31 @@ function escJs(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&
     window.updateDeliveryMethodUI=function(){ _u3.apply(this,arguments); try{ renderTransportInfoEditor(); }catch(e){} };
   }
 })();
+
+// ===== عرض صور الهوية وبطاقة الضمان لطلب معيّن (قراءة فقط) =====
+window.bazarShowIdentity=async function(orderId){
+  let items=[];
+  try{
+    const snap=await getDocs(query(collection(db,"identity_docs"),where("orderId","==",String(orderId))));
+    snap.forEach(d=>items.push(d.data()));
+  }catch(e){
+    alert("تعذر تحميل صور الهوية: "+((e&&e.code)||(e&&e.message)||e));
+    return;
+  }
+  const order=["id_front","id_back","warranty"];
+  const labels={id_front:"بطاقة التعريف (أمامي)",id_back:"بطاقة التعريف (خلفي)",warranty:"بطاقة الضمان"};
+  items.sort((x,y)=>order.indexOf(x.slot)-order.indexOf(y.slot));
+  let m=document.getElementById("bazarIdViewer");
+  if(m) m.remove();
+  m=document.createElement("div");
+  m.id="bazarIdViewer";
+  m.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.7);display:flex;align-items:center;justify-content:center;padding:14px";
+  const body=items.length?items.map(it=>'<div style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">'+escAddon(labels[it.slot]||it.slot)+'</div><img src="'+escAddon(it.data)+'" alt="" style="width:100%;border-radius:12px;border:1px solid #e5e7eb"></div>').join(""):'<div style="padding:20px;text-align:center;color:#667085">لا توجد صور مسجّلة لهذا الطلب.</div>';
+  m.innerHTML='<div style="background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:18px;direction:rtl">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:16px">🪪 صور التحقق من الهوية</b><button type="button" id="bazarIdClose" style="border:0;background:#f1f5f9;border-radius:8px;padding:6px 10px;cursor:pointer">✕</button></div>'
+    +'<div style="font-size:12px;color:#b42318;margin-bottom:12px">⚠️ بيانات حساسة: للاطلاع فقط ولا تُنشر أو تُشارك.</div>'
+    +body+'</div>';
+  document.body.appendChild(m);
+  m.querySelector("#bazarIdClose").onclick=()=>m.remove();
+  m.addEventListener("click",e=>{ if(e.target===m) m.remove(); });
+};
