@@ -2152,11 +2152,12 @@ function bazarCollectIdentity(){
     ov.setAttribute("role","dialog");
     ov.setAttribute("aria-modal","true");
     ov.style.cssText="position:fixed;top:0;left:0;right:0;bottom:0;z-index:99999;background:#000;color:#fff;display:flex;flex-direction:column;font-family:inherit;direction:rtl;height:100vh;height:100dvh";
+    const fs=(min,vw)=>"font-size:"+min+"px;font-size:max("+min+"px,"+vw+"vw);";
     const corner=(pos)=>'<span style="position:absolute;width:34px;height:34px;border:5px solid #fff;'+pos+'"></span>';
     ov.innerHTML=
       '<div style="flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:14px 18px">'
-        +'<button type="button" data-act="close" aria-label="إغلاق" style="background:none;border:0;color:#fff;font-size:30px;line-height:1;cursor:pointer;padding:4px 8px">✕</button>'
-        +'<button type="button" data-act="help" style="background:none;border:0;color:#fff;font-size:17px;font-weight:600;cursor:pointer;padding:4px 8px">مساعدة</button>'
+        +'<button type="button" data-act="close" aria-label="إغلاق" style="background:none;border:0;color:#fff;'+fs(30,7.5)+'line-height:1;cursor:pointer;padding:4px 8px">✕</button>'
+        +'<button type="button" data-act="help" style="background:none;border:0;color:#fff;'+fs(17,4.4)+'font-weight:600;cursor:pointer;padding:4px 8px">مساعدة</button>'
       +'</div>'
       +'<div id="bzIdStage" style="position:relative;flex:1 1 auto;min-height:0;border-radius:26px;overflow:hidden;background:#111;margin:0 2px">'
         +'<video id="bzIdVideo" playsinline muted autoplay style="position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;object-fit:cover"></video>'
@@ -2167,14 +2168,22 @@ function bazarCollectIdentity(){
           +corner("bottom:-10px;left:-10px;border-right:0;border-top:0;border-bottom-left-radius:24px")
           +corner("bottom:-10px;right:-10px;border-left:0;border-top:0;border-bottom-right-radius:24px")
         +'</div>'
-        +'<div id="bzIdCaption" style="position:absolute;left:0;right:0;bottom:7%;text-align:center;font-size:22px;font-weight:700;text-shadow:0 2px 8px rgba(0,0,0,.8);padding:0 16px">ضع بطاقة هويتك في الإطار<div style="font-size:13px;font-weight:500;margin-top:6px;opacity:.9">الوجه الأمامي فقط</div></div>'
-        +'<div id="bzIdMsg" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;align-items:center;justify-content:center;text-align:center;padding:28px;line-height:1.9;font-size:16px;background:rgba(0,0,0,.85)"></div>'
-        +'<div id="bzIdHelp" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;align-items:center;justify-content:center;text-align:center;padding:28px;line-height:2;font-size:16px;background:rgba(0,0,0,.88)">ضع الوجه الأمامي لبطاقة التعريف داخل الإطار، في مكان مضاء، وتأكد أن الاسم والصورة واضحان دون انعكاس ضوء.<br>تُستعمل الصورة لتجهيز بطاقة الضمان الخاصة بآلة الآيس كريم فقط.<br><button type="button" data-act="helpclose" style="margin-top:14px;padding:10px 22px;border-radius:12px;border:0;background:#fff;color:#111;font-weight:700;cursor:pointer">حسنًا</button></div>'
+        +'<div id="bzIdCaption" style="position:absolute;left:0;right:0;bottom:7%;text-align:center;'+fs(22,5.6)+'font-weight:700;text-shadow:0 2px 8px rgba(0,0,0,.8);padding:0 16px">ضع بطاقة هويتك في الإطار<div style="'+fs(14,3.6)+'font-weight:500;margin-top:6px;opacity:.9">الوجه الأمامي فقط</div></div>'
+        +'<div id="bzIdMsg" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;align-items:center;justify-content:center;text-align:center;padding:28px;line-height:1.9;'+fs(16,4.2)+'background:rgba(0,0,0,.85)"></div>'
+        +'<div id="bzIdHelp" style="display:none;position:absolute;top:0;left:0;right:0;bottom:0;align-items:center;justify-content:center;text-align:center;padding:28px;line-height:2;'+fs(16,4.2)+'background:rgba(0,0,0,.88)">ضع الوجه الأمامي لبطاقة التعريف داخل الإطار، في مكان مضاء، وتأكد أن الاسم والصورة واضحان دون انعكاس ضوء.<br>تُستعمل الصورة لتجهيز بطاقة الضمان الخاصة بآلة الآيس كريم فقط.<br><button type="button" data-act="helpclose" style="margin-top:14px;padding:10px 22px;border-radius:12px;border:0;background:#fff;color:#111;font-weight:700;cursor:pointer">حسنًا</button></div>'
       +'</div>'
       +'<div id="bzIdBottom" style="flex:0 0 auto"></div>';
     document.body.appendChild(ov);
     const $=s=>ov.querySelector(s);
     const stage=$("#bzIdStage"), video=$("#bzIdVideo"), frame=$("#bzIdFrame"), shotImg=$("#bzIdShot"), caption=$("#bzIdCaption"), msg=$("#bzIdMsg"), help=$("#bzIdHelp"), bottom=$("#bzIdBottom");
+    const fitShot=()=>{
+      try{
+        const nw=shotImg.naturalWidth, nh=shotImg.naturalHeight; if(!nw||!nh) return;
+        const h=Math.min(stage.clientWidth*nh/nw, window.innerHeight*0.42);
+        stage.style.height=Math.round(h)+"px";
+      }catch(e){}
+    };
+    shotImg.addEventListener("load",()=>{ if(shot) fitShot(); });
     const stopStream=()=>{ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } video.srcObject=null; };
     const finish=val=>{ if(finished) return; finished=true; stopStream(); document.removeEventListener("keydown",onKey); window.removeEventListener("resize",fitFrame); ov.remove(); resolve(val); };
     const onKey=e=>{ if(e.key==="Escape") finish(null); };
@@ -2188,15 +2197,24 @@ function bazarCollectIdentity(){
       shotImg.style.display=review?"block":"none";
       msg.style.display=fb?"flex":"none";
       const hb=$('[data-act="help"]'); if(hb) hb.style.visibility=review?"hidden":"visible";
+      if(review){
+        // مراجعة: الصورة والنص والموافقة كتلة واحدة متوسطة في الشاشة
+        stage.style.flex="0 0 auto"; stage.style.height="38vh"; stage.style.height="38dvh"; stage.style.margin="auto 14px 0";
+        fitShot();
+      }else{
+        stage.style.flex="1 1 auto"; stage.style.height=""; stage.style.margin="0 2px";
+      }
       if(cam){
         bottom.style.cssText="padding:22px 0 30px;display:flex;justify-content:center";
         bottom.innerHTML='<button type="button" data-act="shoot" aria-label="التقاط" style="width:84px;height:84px;border-radius:50%;border:6px solid #6b6b6b;background:#fff;cursor:pointer;padding:0;box-shadow:inset 0 0 0 4px #fff"></button>';
       }else if(review){
-        bottom.style.cssText="padding:14px 18px 22px;background:#0b0b0b";
-        bottom.innerHTML='<p style="margin:0 0 10px;font-size:13px;color:#cbd5e1;line-height:1.7;text-align:center">لتجهيز بطاقة الضمان الخاصة بآلة الآيس كريم (Machine Ice Cream) — تُستعمل الصورة لهذا الغرض ولتأكيد طلبك فقط.</p>'
-          +'<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#e5e7eb;margin:0 0 14px;line-height:1.6;cursor:pointer"><input type="checkbox" id="bzIdConsent" style="margin-top:3px"><span>أوافق على استخدام هذه الصورة لتجهيز بطاقة الضمان والتحقق من طلبي فقط.<br><span style="color:#9aa4b2">J’accepte que cette photo serve uniquement à préparer ma carte de garantie et vérifier ma commande.</span></span></label>'
-          +'<div style="display:flex;gap:10px"><button type="button" data-act="retake" style="flex:1;padding:13px;border-radius:12px;border:1px solid #475467;background:transparent;color:#fff;font-weight:700;cursor:pointer">إعادة التصوير</button>'
-          +'<button type="button" data-act="send" disabled style="flex:1.3;padding:13px;border-radius:12px;border:0;background:#16a34a;color:#fff;font-weight:700;opacity:.45;cursor:not-allowed">إرسال الطلب ✅</button></div>';
+        bottom.style.cssText="padding:14px 16px 0;margin-bottom:auto";
+        bottom.innerHTML='<p style="margin:0 0 12px;'+fs(15,4)+'color:#e2e8f0;line-height:1.8;text-align:center">لتجهيز بطاقة الضمان الخاصة بآلة الآيس كريم (Machine Ice Cream) — تُستعمل الصورة لهذا الغرض ولتأكيد طلبك فقط.</p>'
+          +'<label for="bzIdConsent" style="display:flex;align-items:center;justify-content:center;gap:14px;margin:0 0 16px;padding:14px 16px;border:2px solid #22c55e;border-radius:16px;background:rgba(34,197,94,.12);cursor:pointer;text-align:center">'
+            +'<input type="checkbox" id="bzIdConsent" style="flex:0 0 auto;width:30px;height:30px;width:max(30px,7.5vw);height:max(30px,7.5vw);margin:0;accent-color:#22c55e;cursor:pointer">'
+            +'<span style="'+fs(16,4.2)+'color:#fff;font-weight:700;line-height:1.7">أوافق على استخدام هذه الصورة لتجهيز بطاقة الضمان والتحقق من طلبي فقط.<br><span style="'+fs(13,3.4)+'font-weight:400;color:#cbd5e1">J’accepte que cette photo serve uniquement à préparer ma carte de garantie et vérifier ma commande.</span></span></label>'
+          +'<div style="display:flex;gap:10px"><button type="button" data-act="retake" style="flex:1;padding:15px 8px;border-radius:14px;border:1px solid #64748b;background:transparent;color:#fff;'+fs(16,4.2)+'font-weight:700;cursor:pointer">إعادة التصوير</button>'
+          +'<button type="button" data-act="send" disabled style="flex:1.3;padding:15px 8px;border-radius:14px;border:0;background:#16a34a;color:#fff;'+fs(16,4.2)+'font-weight:700;opacity:.45;cursor:not-allowed">إرسال الطلب ✅</button></div>';
         const consent=$("#bzIdConsent"), send=$('[data-act="send"]');
         consent.addEventListener("change",()=>{ send.disabled=!consent.checked; send.style.opacity=consent.checked?"1":".45"; send.style.cursor=consent.checked?"pointer":"not-allowed"; });
       }else{
