@@ -2325,6 +2325,7 @@ window.bazarLoadAbandoned=async function(){
     if(ordersLoaded)renderOrders();
   }catch(e){
     console.error("abandonedOrders load",e);
+    try{ toast("تعذر تحميل الطلبات غير المكتملة: "+((e&&e.code)||(e&&e.message)||"خطأ")+((e&&e.code==="permission-denied")?" — تحقق من نشر قواعد Firestore (abandonedOrders)":((e&&e.code==="failed-precondition")?" — يلزم إنشاء فهرس (Index) لحقل createdAt":"")),"err"); }catch(_e){}
   }
 };
 // تحويل طلبية غير مكتملة إلى طلبية عادية بالحالة المختارة (بعد التواصل مع الزبون)
