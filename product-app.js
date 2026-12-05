@@ -1862,6 +1862,31 @@ async function load(){
   }catch(_e){}
   if(cachedProduct) render(cachedProduct);
 
+  // fresh.json (تعديلات الأدمن الفورية): نستعمله فقط عند تعذّر Firestore (حصة Spark، انقطاع) كي لا تبقى
+  // صفحة المنتج على نسخة SSG القديمة.
+  const bazarFreshOverlay=async(fid)=>{
+    try{
+      const r=await fetch("/fresh.json",{cache:"no-store"});
+      if(!r.ok)return null;
+      const j=await r.json();
+      const suffix="/products/"+fid;
+      const ends=n=>typeof n==="string"&&n.endsWith(suffix);
+      if((j.removed||[]).some(x=>x&&ends(x.name)))return{removed:true};
+      const it=(j.items||[]).find(x=>x&&ends(x.name)&&x.fields);
+      if(!it)return null;
+      const out={};
+      for(const [k,v] of Object.entries(it.fields)){
+        if(!v)continue;
+        if(v.stringValue!==undefined)out[k]=v.stringValue;
+        else if(v.integerValue!==undefined)out[k]=Number(v.integerValue);
+        else if(v.doubleValue!==undefined)out[k]=v.doubleValue;
+        else if(v.booleanValue!==undefined)out[k]=v.booleanValue;
+        else if(v.arrayValue)out[k]=(v.arrayValue.values||[]).map(x=>x&&x.stringValue).filter(Boolean);
+      }
+      return{fields:out};
+    }catch(_e){return null;}
+  };
+
   // بيانات المنتج الحقيقية كما وُلِّدت وقت البناء (SSG) — مضمَّنة في هذه الصفحة
   // نفسها (انظر scripts/generate_static_products.py). إن وُجدت ولها firestoreId
   // مطابق، فهي مصدر العرض الفوري بدون أي طلب شبكة على الإطلاق، بدل الاعتماد
@@ -1887,6 +1912,7 @@ async function load(){
     let p=null;
     // true فقط إذا أكّد Firestore أن وثيقة المنتج لم تعد موجودة (حُذف بعد توليد الصفحة الثابتة).
     let productGone=false;
+    let fsFailed=false; // تعذّرت قراءة Firestore
     if(staticProduct){
       // الصفحة تملك أصلاً بيانات المنتج الحقيقية (مُضمَّنة وقت البناء)، فلا حاجة
       // لأي استعلام (where/slug) ولا لتحميل المجموعة كاملة. نكتفي بقراءة وثيقة
@@ -1897,9 +1923,14 @@ async function load(){
         const snap=await getDoc(doc(db,"products",staticProduct.firestoreId));
         if(snap.exists()) p={...snap.data(),firestoreId:snap.id};
         else productGone=true;
-      }catch(e){}
+      }catch(e){fsFailed=true;}
       // نرجع لبيانات SSG فقط عند تعذّر الاتصال، لا عندما يؤكّد Firestore أن المنتج حُذف.
       if(!p && !productGone) p=staticProduct;
+      if(fsFailed && staticProduct){
+        const fo=await bazarFreshOverlay(staticProduct.firestoreId);
+        if(fo&&fo.removed){ productGone=true; p=null; }
+        else if(fo&&fo.fields){ p={...(p||staticProduct),...fo.fields,firestoreId:staticProduct.firestoreId}; }
+      }
     }else if(id){
       // مسار احتياطي فقط للصفحات القديمة التي لم تُعَد توليدها بعد بالنسخة
       // الجديدة (بدون بيانات SSG مُضمَّنة). الصفحات المُولَّدة حديثًا تدخل من
