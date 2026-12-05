@@ -139,7 +139,7 @@ async function loadFooterSetting(){
 async function saveFooterSetting(){
  const data={description:document.getElementById("footerDescriptionInput")?.value||"",customerLinks:Array.from(document.querySelectorAll(".customer-title")).map(x=>x.value),customerTexts:Array.from(document.querySelectorAll(".customer-text")).map(x=>x.value),importantLinks:Array.from(document.querySelectorAll(".important-title")).map(x=>x.value),importantTexts:Array.from(document.querySelectorAll(".important-text")).map(x=>x.value),whatsappText:document.getElementById("footerWhatsappInput")?.value||"",copyright:document.getElementById("footerCopyrightInput")?.value||""};
  try{localStorage.setItem("bazarFooterSettings",JSON.stringify(data));
-   if(window.bazarDb&&window.bazarSetDoc&&window.bazarDoc) await window.bazarSetDoc(window.bazarDoc(window.bazarDb,"settings","footer"),{...data,updatedAt:window.bazarServerTimestamp?window.bazarServerTimestamp():new Date()},{merge:true});
+   if(window.bazarDb&&window.bazarSetDoc&&window.bazarDoc) await window.bazarSetDoc(window.bazarDoc(window.bazarDb,"settings","footer"),{...data,updatedAt:window.bazarServerTimestamp?window.bazarServerTimestamp():new Date()},{merge:true}); try{window.bazarRefreshSeoAfterDelete&&window.bazarRefreshSeoAfterDelete()}catch(_e){}
    const st=document.getElementById("footerAdminStatus"); if(st){st.textContent="تم حفظ تذييل المتجر بنجاح ✅";st.classList.remove("hidden");st.className="status ok";}
  }catch(e){console.error(e); const st=document.getElementById("footerAdminStatus"); if(st){st.textContent="تم حفظ التعديلات على الجهاز. تعذر المزامنة مع Firebase.";st.className="status ok";st.classList.remove("hidden");}}
 }
@@ -410,6 +410,7 @@ async function saveSetting(){
       const data={};
       document.querySelectorAll("#settingModalBody [data-key]").forEach(el=>data[el.dataset.key]=el.type==="checkbox"?el.checked:el.value);
       await window.bazarSetDoc(window.bazarDoc(window.bazarDb,"settings",activeSetting),{...data,updatedAt:window.bazarServerTimestamp()},{merge:true});
+      try{window.bazarRefreshSeoAfterDelete&&window.bazarRefreshSeoAfterDelete()}catch(_e){}
       const saved=JSON.parse(localStorage.getItem("bazarSettings")||"{}");
       Object.assign(saved,data);localStorage.setItem("bazarSettings",JSON.stringify(saved));
     }
@@ -713,6 +714,7 @@ window.saveShippingRates=async function(){
     });
     const payload={rates,prices,updatedAt:window.bazarServerTimestamp()};
     await window.bazarSetDoc(window.bazarDoc(window.bazarDb,"settings","shipping"),payload,{merge:true});
+    try{window.bazarRefreshSeoAfterDelete&&window.bazarRefreshSeoAfterDelete()}catch(_e){}
     // تحقّق فعلي: نعيد قراءة الوثيقة من القاعدة للتأكد أن التغييرات وصلت فعلاً وليست محجوبة بصمت.
     // ⚠️ لا نقارن عبر JSON.stringify مباشرة: Firestore لا يضمن ترتيب حقول الخريطة (map)
     // بنفس ترتيب إنشائها محليًا، خصوصًا بعد كتابة merge:true على وثيقة موجودة مسبقًا
