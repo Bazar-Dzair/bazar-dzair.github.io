@@ -96,7 +96,7 @@
     d.setAttribute('aria-label', L.title);
     d.dir = lang() === 'fr' ? 'ltr' : 'rtl';
     d.innerHTML =
-      '<img src="/icons/icon-192.png" alt="" width="38" height="38">' +
+      '<img src="/icons/icon-96.png" alt="" width="38" height="38">' +
       '<div class="t"><b></b><span></span></div>' +
       '<button type="button" class="go"></button><button type="button" class="no">&times;</button>';
     d.querySelector('b').textContent = L.title;
