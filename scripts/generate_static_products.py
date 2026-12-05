@@ -964,6 +964,31 @@ def _ship_for_catalog():
         return None
 _ship=_ship_for_catalog()
 if _ship: _catalog['shipping']=_ship
+# البانرات والشعار (settings/site): تُكتب في catalog.json كي تقرأها الصفحة الرئيسية من ملف ثابت عندما ترفض Firestore
+# القراءة (429) فيستمر سلايدر البانر في العمل. قراءة واحدة فقط كل تشغيل، وتُعاد استعمالها لبانر index.html أدناه.
+def _site_branding_for_catalog(doc):
+    if not isinstance(doc,dict): return None
+    def _ok(u): return isinstance(u,str) and u.strip().startswith('https://')
+    urls=[]
+    raw=doc.get('bannerUrls')
+    for u in (raw if isinstance(raw,list) else []):
+        if _ok(u) and u.strip() not in urls: urls.append(u.strip())
+    if not urls and _ok(doc.get('bannerUrl')): urls=[doc['bannerUrl'].strip()]
+    out={}
+    if urls:
+        out['bannerUrl']=urls[0]
+        out['bannerUrls']=urls
+    if _ok(doc.get('logoUrl')): out['logoUrl']=doc['logoUrl'].strip()
+    return out or None
+_site_doc=get_document('settings/site')
+_site=_site_branding_for_catalog(_site_doc)
+if not _site:
+    # تعذّر الجلب أو لا بانر صالح: نُبقي القيمة الموجودة في catalog.json بدل حذفها.
+    try:
+        _site=json.loads((Path(__file__).resolve().parents[1]/'catalog.json').read_text(encoding='utf-8')).get('site')
+    except Exception:
+        _site=None
+if _site: _catalog['site']=_site
 if _catalog['products']:
     (Path(__file__).resolve().parents[1]/'catalog.json').write_text(json.dumps(_catalog,ensure_ascii=False,sort_keys=True,separators=(',',':')),encoding='utf-8')
 # تقييمات الزبائن الحقيقية المنشورة فقط (approved==true)، لإضافة aggregateRating صحيح
@@ -1484,7 +1509,7 @@ home = inject_between_markers(home, '<!--SSG:HCATS_START-->', '<!--SSG:HCATS_END
 # لأن محركات البحث وبرامج معاينة الروابط (فيسبوك/واتساب) لا تُنفّذ JavaScript عادة، فلا يكفي
 # ترك تحديث og:image لسكربت applyBranding() في المتصفح وحده. عند عدم وجود بانر محفوظ، نستخدم
 # شعار الموقع logo.svg كصورة احتياطية آمنة وموجودة فعلًا بدل رابط مكسور.
-site_settings = get_document('settings/site')
+site_settings = _site_doc  # قُرئت مرة واحدة أعلاه (قسم catalog.json) فلا قراءة إضافية من Firestore
 if site_settings is None:
     # تعذّر جلب الإعدادات (خطأ شبكة عابر مثلًا). لا نكتب فوق البانر الحالي بشعار احتياطي، لأن هذا
     # الملف يُحفظ الآن في المستودع (git) — فأي خلل عابر كان سيمسح البانر الصحيح فعليًا. نُبقي index.html
@@ -1493,8 +1518,7 @@ if site_settings is None:
 else:
     banner_url = str(site_settings.get('bannerUrl') or '').strip()
     if not re.match(r'^https://', banner_url):
-        # لا يوجد رابط بانر صالح في Firestore (لم يُحفظ بعد، أو فشل حفظه من الأدمن). لا نستبدل البانر الحالي
-        # بشعار احتياطي: كان هذا يمسح البانر الصحيح من index.html عند أول تشغيل ناجح للتوليد.
+        # لا يوجد رابط بانر صالح: نُبقي البانر الحالي بدل استبداله بـ logo.svg.
         print('Homepage banner: no valid bannerUrl in settings/site, keeping the current banner unchanged.')
     else:
         home_banner = cld_opt(banner_url)
