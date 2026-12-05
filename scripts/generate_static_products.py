@@ -949,8 +949,11 @@ def _catalog_docs(name, allowed=None):
 _catalog={'v':1,'products':_catalog_docs('products',set(CATALOG_PRODUCT_FIELDS)),'categories':_catalog_docs('categories')}
 # أسعار التوصيل (home/office/special لكل ولاية): يستعملها Worker الطلبات كاحتياط عندما ترفض Firestore القراءة (429).
 # قراءة واحدة فقط كل تشغيل. إن تعذّر الجلب نُبقي القيمة الموجودة في catalog.json بدل حذفها.
+_ship_doc=None
 def _ship_for_catalog():
+    global _ship_doc
     _doc=get_document('settings/shipping')
+    _ship_doc=_doc
     if isinstance(_doc,dict) and isinstance(_doc.get('rates'),dict):
         _out={}
         for _code,_r in _doc['rates'].items():
@@ -989,6 +992,18 @@ if not _site:
     except Exception:
         _site=None
 if _site: _catalog['site']=_site
+# وثائق الإعدادات الكاملة (site/shipping/footer): تقرؤها الصفحة الرئيسية من هذا الملف الثابت بدل 3 قراءات Firestore عند كل زيارة
+# (وهي أكبر مستهلك لحصة Spark مع قراءة الفئات). الأدمن يشغّل هذا التوليد بعد كل حفظ إعدادات. إن تعذّر جلب وثيقة نُبقي نسختها السابقة.
+_footer_doc=get_document('settings/footer')
+try:
+    _old_docs=json.loads((Path(__file__).resolve().parents[1]/'catalog.json').read_text(encoding='utf-8')).get('settingsDocs') or {}
+except Exception:
+    _old_docs={}
+_docs={}
+for _k,_d in (('site',_site_doc),('shipping',_ship_doc),('footer',_footer_doc)):
+    if isinstance(_d,dict) and _d: _docs[_k]=_d
+    elif isinstance(_old_docs.get(_k),dict) and _old_docs[_k]: _docs[_k]=_old_docs[_k]
+if _docs: _catalog['settingsDocs']=_docs
 if _catalog['products']:
     (Path(__file__).resolve().parents[1]/'catalog.json').write_text(json.dumps(_catalog,ensure_ascii=False,sort_keys=True,separators=(',',':')),encoding='utf-8')
 # تقييمات الزبائن الحقيقية المنشورة فقط (approved==true)، لإضافة aggregateRating صحيح
