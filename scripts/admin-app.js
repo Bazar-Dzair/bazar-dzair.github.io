@@ -288,6 +288,7 @@ function orderStatusClass(status){
   const s=String(status||"").trim();
   if(s==="مكتملة") return "st-completed";
   if(s==="ملغية") return "st-cancelled";
+  if(s==="محظورة") return "st-blocked";
   if(s==="قيد المعالجة") return "st-processing";
   return "st-new";
 }
@@ -797,6 +798,7 @@ function renderOrdersStats(all){
   set("ordersStatProcessing",all.filter(o=>stOf(o)==="قيد المعالجة").length);
   set("ordersStatCompleted",all.filter(o=>stOf(o)==="مكتملة").length);
   set("ordersStatCancelled",all.filter(o=>stOf(o)==="ملغية").length);
+  set("ordersStatBlocked",all.filter(o=>stOf(o)==="محظورة").length);
   set("ordersStatAbandoned",ab);
   document.querySelectorAll("#ordersStats .ostat").forEach(b=>{
     const on=b.dataset.status===orderStatusFilter;
@@ -916,7 +918,7 @@ function renderAbandonedDetail(o){
     <div class="order-detail-row"><span>تاريخ المحاولة</span><span>${orderDetailDateTime(o)}</span></div>
     <div class="order-detail-row"><span>الحالة</span><span><select class="order-status-select-detail" onchange="window.abandonedSetStatus('${id}',this.value)">
       <option value="" selected>${done?"غير مكتملة · تم التواصل":"غير مكتملة"}</option>
-      ${["جديد","قيد المعالجة","مكتملة","ملغية"].map(st=>`<option value="${esc(st)}">${esc(st)}</option>`).join("")}
+      ${["جديد","قيد المعالجة","مكتملة","ملغية","محظورة"].map(st=>`<option value="${esc(st)}">${esc(st)}</option>`).join("")}
     </select></span></div>
     <div class="order-detail-row"><span>طريقة الدفع</span><span>الدفع عند الاستلام</span></div>
     <div class="order-detail-row"><span>المجموع الكلي</span><span style="color:var(--green)">${Number(o.total)>0?money(o.total):"—"}</span></div>
@@ -969,7 +971,7 @@ function renderOrderDetail(o){
     <div class="order-detail-row"><span>رقم الطلب</span><span>${esc(orderDisplayId(o))}</span></div>
     <div class="order-detail-row"><span>تاريخ الطلب</span><span>${orderDetailDateTime(o)}</span></div>
     <div class="order-detail-row"><span>الحالة</span><span><select class="order-status-select-detail" onchange="window.setOrderStatus('${esc(o.id)}',this.value)">
-      ${["جديد","قيد المعالجة","مكتملة","ملغية"].map(s=>`<option value="${esc(s)}" ${String(o.status||"جديد")===s?"selected":""}>${esc(s)}</option>`).join("")}
+      ${["جديد","قيد المعالجة","مكتملة","ملغية","محظورة"].map(s=>`<option value="${esc(s)}" ${String(o.status||"جديد")===s?"selected":""}>${esc(s)}</option>`).join("")}
     </select></span></div>
     ${(()=>{
       if(String(o.status||"")!=="مكتملة") return "";
@@ -1877,10 +1879,27 @@ window.blockOrderPhoneAndIp=async function(orderId){
     if(doPhone)await bkApply("phone",p,{phone:p,customerName:name},res,false);
     if(doIp)await saveBlockedIp(n,{customerName:name,customerPhone:p,country:o.country||""},res);
     if(doName)await bnApply(nk,nm,res);
+    // الطلبية نفسها تنتقل إلى حالة "محظورة"
+    const ord=(window.adminOrders||[]).find(x=>x.id===orderId);
+    if(ord&&String(ord.status||"")!=="محظورة") await window.setOrderStatus(orderId,"محظورة");
     show("تم الحظر ✅","ok");
   }catch(e){alert("تعذر الحظر: "+(e.message||"خطأ غير معروف"))}
 };
 window.unblockPhone=function(phone){return window.bkLift("phone",phone);};
+// ترحيل الطلبات القديمة: كل طلبية "ملغية" لزبون محظور حاليًا تنتقل إلى "محظورة"
+window.reclassifyBlockedCancelled=async function(){
+  if(!blockedPhonesLoaded)await window.bazarLoadBlockedPhones();
+  const list=(window.adminOrders||[]).filter(o=>String(o.status||"").trim()==="ملغية"&&phoneBlockedNow(normalizePhone(o.customerPhone||o.phone||"")));
+  if(!list.length){toast("لا توجد طلبات ملغاة لزبائن محظورين","ok");return;}
+  if(!confirm(`نقل ${list.length} طلبية من "ملغية" إلى "محظورة"؟`))return;
+  try{
+    for(const o of list) await updateDoc(doc(db,"orders",o.id),{status:"محظورة",updatedAt:serverTimestamp()});
+    const ids=new Set(list.map(o=>o.id));
+    window.adminOrders=(window.adminOrders||[]).map(o=>ids.has(o.id)?{...o,status:"محظورة"}:o);
+    toast(`تم نقل ${list.length} طلبية إلى محظورة ✅`,"ok");
+    renderOrders();
+  }catch(e){console.error(e);toast("تعذر الترحيل: "+(e.message||"خطأ"),"err");}
+};
 window.blockPhoneManual=function(){
   const input=document.getElementById("blockPhoneInput");
   const p=normalizePhone(input?.value);
