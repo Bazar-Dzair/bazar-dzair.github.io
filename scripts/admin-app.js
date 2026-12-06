@@ -290,6 +290,7 @@ function orderStatusClass(status){
   if(s==="ملغية") return "st-cancelled";
   if(s==="محظورة") return "st-blocked";
   if(s==="قيد المعالجة") return "st-processing";
+  if(s==="قيد التسليم") return "st-delivery";
   return "st-new";
 }
 function findOrderProductImage(name){
@@ -920,7 +921,7 @@ function renderAbandonedDetail(o){
     <div class="order-detail-row"><span>تاريخ المحاولة</span><span>${orderDetailDateTime(o)}</span></div>
     <div class="order-detail-row"><span>الحالة</span><span><select class="order-status-select-detail" onchange="window.abandonedSetStatus('${id}',this.value)">
       <option value="" selected>${done?"غير مكتملة · تم التواصل":"غير مكتملة"}</option>
-      ${["جديد","قيد المعالجة","مكتملة","ملغية","محظورة"].map(st=>`<option value="${esc(st)}">${esc(st)}</option>`).join("")}
+      ${["جديد","قيد المعالجة","قيد التسليم","مكتملة","ملغية","محظورة"].map(st=>`<option value="${esc(st)}">${esc(st)}</option>`).join("")}
     </select></span></div>
     <div class="order-detail-row"><span>طريقة الدفع</span><span>الدفع عند الاستلام</span></div>
     <div class="order-detail-row"><span>المجموع الكلي</span><span style="color:var(--green)">${Number(o.total)>0?money(o.total):"—"}</span></div>
@@ -973,7 +974,7 @@ function renderOrderDetail(o){
     <div class="order-detail-row"><span>رقم الطلب</span><span>${esc(orderDisplayId(o))}</span></div>
     <div class="order-detail-row"><span>تاريخ الطلب</span><span>${orderDetailDateTime(o)}</span></div>
     <div class="order-detail-row"><span>الحالة</span><span><select class="order-status-select-detail" onchange="window.setOrderStatus('${esc(o.id)}',this.value)">
-      ${["جديد","قيد المعالجة","مكتملة","ملغية","محظورة"].map(s=>`<option value="${esc(s)}" ${String(o.status||"جديد")===s?"selected":""}>${esc(s)}</option>`).join("")}
+      ${["جديد","قيد المعالجة","قيد التسليم","مكتملة","ملغية","محظورة"].map(s=>`<option value="${esc(s)}" ${String(o.status||"جديد")===s?"selected":""}>${esc(s)}</option>`).join("")}
     </select></span></div>
     ${(()=>{
       if(String(o.status||"")!=="مكتملة") return "";
