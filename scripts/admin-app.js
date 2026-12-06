@@ -765,8 +765,8 @@ function ordersListRows(){
 }
 function abandonedBadgeHtml(a){
   return a.status==="done"
-    ?'<span class="order-status-badge bd-badge" style="background:#e8f5e9;color:#2e7d32;border:1px solid #c8e6c9;font-weight:800">غير مكتملة · تم التواصل</span>'
-    :'<span class="order-status-badge bd-badge" style="background:#fdecea;color:#c62828;border:1px solid #f5c2c0;font-weight:800">طلبية غير مكتملة</span>';
+    ?'<span class="order-status-badge bd-badge st-abandoned" style="background:#e8f5e9;color:#2e7d32;border:1px solid #c8e6c9;font-weight:800">غير مكتملة · تم التواصل</span>'
+    :'<span class="order-status-badge bd-badge st-abandoned" style="background:#fdecea;color:#c62828;border:1px solid #f5c2c0;font-weight:800">طلبية غير مكتملة</span>';
 }
 function abandonedOrderRowHtml(a){
   const img=findOrderProductImage(a.product);
@@ -800,6 +800,7 @@ function renderOrdersStats(all){
   set("ordersStatCompleted",all.filter(o=>stOf(o)==="مكتملة").length);
   set("ordersStatCancelled",all.filter(o=>stOf(o)==="ملغية").length);
   set("ordersStatBlocked",all.filter(o=>stOf(o)==="محظورة").length);
+  set("ordersStatDelivery",all.filter(o=>stOf(o)==="قيد التسليم").length);
   set("ordersStatAbandoned",ab);
   // حصة كل دائرة من الإجمالي (تُرسم كحلقة تقدّم)
   {const tot=all.length||0;document.querySelectorAll("#ordersStats .os-dot").forEach(b=>{const s=b.dataset.status;const cnt=s==="all"?tot:(s==="غير مكتملة"?ab:all.filter(o=>stOf(o)===s).length);const v=s==="all"?100:(tot?Math.round(cnt/tot*100):0);const r=b.querySelector(".os-ring");if(r)r.style.setProperty("--p",v);if(s==="غير مكتملة")b.dataset.alert=ab>0?"1":"0";});}
