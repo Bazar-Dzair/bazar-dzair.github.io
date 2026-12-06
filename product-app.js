@@ -1271,6 +1271,17 @@ function bazarFlagField(id){
     setTimeout(()=>{try{e.focus({preventScroll:true});}catch(_e){}},350);
   }catch(_e){}
 }
+// رسالة حظر الاسم: تُظهر السبب الذي كتبه الأدمن (بالعربية)، وبالفرنسية نترجم سبب «رفض الاستلام» فقط.
+function bazarNameBlockedMsg(reason){
+  const lang=window.BazarI18n?BazarI18n.getLang():"ar";
+  const r=String(reason||"").trim();
+  if(lang==="fr"){
+    return /رفض استلام/.test(r)
+      ?"Vous ne pouvez plus passer de commande : refus de réception de commandes précédentes (retour). Si c'est une erreur, contactez-nous par téléphone."
+      :"Vous ne pouvez pas passer de commande avec ce nom. Si c'est une erreur, contactez-nous par téléphone.";
+  }
+  return "تم حظرك من تسجيل الطلبات"+(r?" لسبب: "+r:"")+". إن كان هذا خطأ تواصل معنا هاتفيًا.";
+}
 async function bazarSendOrderToWorker(payload){
   const ctrl=new AbortController();
   const timer=setTimeout(()=>ctrl.abort(),15000);
@@ -1285,6 +1296,7 @@ async function bazarSendOrderToWorker(payload){
     if(r.ok&&body&&body.ok===true&&body.id)return{outcome:"saved",code:""};
     const code=(body&&body.code)||String(r.status);
     if(code==="ip_blocked"||code==="phone_blocked")return{outcome:"blocked",code};
+    if(code==="name_blocked")return{outcome:"blocked",code,reason:(body&&typeof body.reason==="string")?body.reason:""};
     if(r.status===400)return{outcome:"rejected",code,msg:(body&&typeof body.error==="string")?body.error:""};
     return{outcome:"unavailable",code};
   }catch(_e){
@@ -1345,7 +1357,7 @@ if(wr.outcome==="unavailable"&&wr.code!=="network"){
 }
 if(wr.outcome==="blocked"){
   const e=new Error("blocked");
-  e.userMessage=pt("order_blocked");
+  e.userMessage=wr.code==="name_blocked"?bazarNameBlockedMsg(wr.reason):pt("order_blocked");
   throw e;
 }
 if(wr.outcome==="rejected"){

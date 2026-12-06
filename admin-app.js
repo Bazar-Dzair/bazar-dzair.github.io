@@ -1863,15 +1863,20 @@ window.blockOrderPhoneAndIp=async function(orderId){
   if(n&&!blockedIpsLoaded){try{await window.bazarLoadBlockedIps()}catch(e){}}
   const doPhone=!!p&&!phoneBlockedNow(p);
   const doIp=!!n&&!blockedIpKeys.has(n.key);
-  if(!doPhone&&!doIp){show("محظور مسبقًا ✅","ok");return}
-  const targets=[doPhone?`📞 ${p}`:"",doIp?`🌐 ${n.display}`:""].filter(Boolean);
+  const nm=String(o.customerName||o.name||"").trim().replace(/\s+/g," ");
+  const nk=bnKey(nm);
+  if(nk&&!blockedNamesLoaded){try{await window.bazarLoadBlockedNames()}catch(e){}}
+  const doName=!!nk&&!blockedNames.some(x=>x.key===nk&&blockState(x)==="active");
+  if(!doPhone&&!doIp&&!doName){show("محظور مسبقًا ✅","ok");return}
+  const targets=[doPhone?`📞 ${p}`:"",doIp?`🌐 ${n.display}`:"",doName?`👤 ${nm}`:""].filter(Boolean);
   const cur=doPhone?blockedPhones.find(x=>x.phone===p):null;
-  const res=await bkDialog({title:"حظر الزبون",targets,warn:doIp?ipRiskNote(n):"",reason:cur?cur.reason:"",okText:"🚫 تأكيد الحظر"});
+  const res=await bkDialog({title:"حظر الزبون",targets,warn:[doIp?ipRiskNote(n):"",doName?BN_WARN:""].filter(Boolean).join(" — "),reason:cur?cur.reason:"",okText:"🚫 تأكيد الحظر"});
   if(!res)return;
   try{
     const name=o.customerName||o.name||"";
     if(doPhone)await bkApply("phone",p,{phone:p,customerName:name},res,false);
     if(doIp)await saveBlockedIp(n,{customerName:name,customerPhone:p,country:o.country||""},res);
+    if(doName)await bnApply(nk,nm,res);
     show("تم الحظر ✅","ok");
   }catch(e){alert("تعذر الحظر: "+(e.message||"خطأ غير معروف"))}
 };
@@ -1881,6 +1886,113 @@ window.blockPhoneManual=function(){
   const p=normalizePhone(input?.value);
   if(!/^0[5-7][0-9]{8}$/.test(p)){alert("أدخل رقم هاتف جزائري صحيح (مثال: 0551234567)");return}
   window.blockPhone(p,"").then(ok=>{if(ok&&input)input.value=""});
+};
+
+// ===== الأسماء المحظورة: منع اسم (كلمتان فأكثر) من تسجيل أي طلب جديد =====
+// كل اسم محظور = وثيقة فـ collection "blockedNames" معرّفها = bnKey(الاسم). الـ Worker يتحقق منها مع كل طلب ويعرض للزبون سبب الحظر.
+function bnKey(raw) {
+  // مفتاح حظر الاسم: بلا حركات/تطويل/مد، توحيد ا/ي/ه، كلمات مرتّبة أبجديًا (فلا ينفع تبديل ترتيب الاسم واللقب).
+  // يُشترط اسم من كلمتين فأكثر (6 أحرف فأكثر) حتى لا يُحظر اسم مفرد شائع كـ «محمد». ⚠️ مطابق حرفيًا لـ blockNameKey() في worker.js.
+  const s = String(raw || "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036F\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[\u0623\u0625\u0622]/g, "\u0627")
+    .replace(/\u0649/g, "\u064A")
+    .replace(/\u0629/g, "\u0647");
+  const words = s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (words.length < 2 || words.join("").length < 6) return "";
+  return words.sort().join("_").slice(0, 200);
+}
+let blockedNames=[];
+let blockedNamesLoaded=false;
+window.bazarLoadBlockedNames=async function(){
+  const box=document.getElementById("blockedNamesList");
+  try{
+    const snap=await getDocs(collection(db,"blockedNames"));
+    blockedNames=sortBlocks(snap.docs.map(d=>({key:d.id,...(d.data()||{})})));
+    blockedNamesLoaded=true;
+    renderBlockedNames();
+  }catch(e){
+    console.error("blockedNames load",e);
+    if(box)box.innerHTML='<div class="empty-card">❌ تعذر تحميل الأسماء المحظورة'+((e&&e.code==="permission-denied")?" — انشر قواعد Firestore (blockedNames)":"")+'</div>';
+  }
+};
+function bnCard(b){
+  const st=blockState(b);
+  const exp=tsMs(b.expiresAt);
+  const stTxt={active:"محظور",expired:"انتهت مدة الحظر",lifted:"مرفوع"}[st];
+  const dur=exp?("مؤقت حتى "+fmtDT(exp)+(st==="active"?" · "+blockLeftTxt(exp):"")):"دائم";
+  const att=Number(b.attempts||0);
+  const arg=`'${escJs(b.key)}'`;
+  const btn=(cls,fn,txt)=>`<button class="bk-btn ${cls}" type="button" onclick="window.${fn}(${arg})">${txt}</button>`;
+  const actions=st==="active"?btn("ok","bnLift","✅ رفع الحظر"):btn("warn","bnReblock","🚫 إعادة الحظر")+btn("danger","bnDelete","🗑 حذف السجل");
+  const rows=[
+    `<div>📝 السبب: ${b.reason?esc(b.reason):"<i>غير مسجّل</i>"}</div>`,
+    b.blockedAt?`<div>📅 تاريخ الحظر: ${fmtDT(tsMs(b.blockedAt))}${b.blockedBy?` · 👤 ${esc(b.blockedBy)}`:""}</div>`:"",
+    `<div>🔁 محاولات الطلب بعد الحظر: <b class="${att?"bk-att":""}">${att.toLocaleString("ar-DZ")}</b>${att&&b.lastAttemptAt?` (آخرها ${fmtDT(tsMs(b.lastAttemptAt))}${b.lastAttemptPhone?` · <span dir="ltr">${esc(b.lastAttemptPhone)}</span>`:""})`:""}</div>`,
+    b.status==="lifted"?`<div>✅ رُفع الحظر: ${fmtDT(tsMs(b.liftedAt))}${b.liftedBy?` · 👤 ${esc(b.liftedBy)}`:""}</div>`:""
+  ].join("");
+  return `<div class="bk-card ${st==="active"?"":"bk-inactive"}"><div class="bk-main"><span class="bk-ico">👤</span><div class="bk-body"><div class="bk-title"><b>${esc(b.name||b.key)}</b><span class="bk-state bk-st-${st}">${stTxt}</span><span class="bk-dur">${dur}</span></div><div class="bk-rows">${rows}</div></div></div><div class="bk-actions">${actions}</div></div>`;
+}
+function renderBlockedNames(){
+  const box=document.getElementById("blockedNamesList");
+  if(!box)return;
+  if(!blockedNames.length){box.innerHTML='<div class="empty-card">لا توجد أسماء محظورة حاليًا.</div>';return}
+  box.innerHTML=blockedNames.map(bnCard).join("");
+}
+async function bnApply(key,name,res){
+  await setDoc(doc(db,"blockedNames",key),{name,status:"active",reason:res.reason||"",expiresAt:res.expiresAt||deleteField(),liftedAt:deleteField(),liftedBy:deleteField(),updatedAt:serverTimestamp(),blockedAt:serverTimestamp(),blockedBy:adminActor()},{merge:true});
+  const old=blockedNames.find(x=>x.key===key)||{};
+  const rec={...old,key,name,status:"active",reason:res.reason||"",blockedAt:{seconds:Math.floor(Date.now()/1000)},blockedBy:adminActor()};
+  delete rec.liftedAt;delete rec.liftedBy;
+  if(res.expiresAt)rec.expiresAt=res.expiresAt;else delete rec.expiresAt;
+  blockedNames=sortBlocks([rec,...blockedNames.filter(x=>x.key!==key)]);
+  renderBlockedNames();
+}
+const BN_WARN="⚠️ الأسماء الشائعة قد تمنع زبائن آخرين يحملون نفس الاسم. يُطابَق الاسم بعد توحيد الحروف وبغضّ النظر عن ترتيب الكلمات، ويمكنك رفع الحظر لاحقًا من «المحظورون».";
+window.bnAdd=async function(rawName){
+  const name=String(rawName||"").trim().replace(/\s+/g," ");
+  const key=bnKey(name);
+  if(!key){alert("أدخل الاسم الكامل (كلمتان فأكثر)، فالأسماء المفردة لا تُحظر حتى لا يتضرر زبائن حقيقيون.");return false}
+  if(!blockedNamesLoaded)await window.bazarLoadBlockedNames();
+  const cur=blockedNames.find(x=>x.key===key);
+  if(cur&&blockState(cur)==="active"){show("هذا الاسم محظور مسبقًا","ok");return false}
+  const res=await bkDialog({title:"حظر اسم",targets:["👤 "+name],warn:BN_WARN,reason:cur?cur.reason:BK_REASONS[1],okText:"🚫 حظر الاسم"});
+  if(!res)return false;
+  try{await bnApply(key,name,res);show("تم حظر الاسم ✅","ok");return true;}
+  catch(e){alert("تعذر حظر الاسم: "+(e.message||"خطأ غير معروف"));return false}
+};
+window.blockNameManual=function(){
+  const input=document.getElementById("blockNameInput");
+  window.bnAdd(input?.value).then(ok=>{if(ok&&input)input.value=""});
+};
+window.bnLift=async function(key){
+  const b=blockedNames.find(x=>x.key===key);
+  if(!confirm(`رفع الحظر عن الاسم ${b?b.name:key}؟\nيبقى السجل محفوظًا ويمكنك إعادة الحظر لاحقًا.`))return;
+  try{
+    await updateDoc(doc(db,"blockedNames",key),{status:"lifted",liftedAt:serverTimestamp(),liftedBy:adminActor()});
+    if(b){b.status="lifted";b.liftedAt={seconds:Math.floor(Date.now()/1000)};b.liftedBy=adminActor();}
+    blockedNames=sortBlocks(blockedNames);renderBlockedNames();
+    show("تم رفع الحظر ✅","ok");
+  }catch(e){alert("تعذر رفع الحظر: "+(e.message||"خطأ غير معروف"))}
+};
+window.bnReblock=async function(key){
+  const b=blockedNames.find(x=>x.key===key);
+  if(!b)return;
+  const res=await bkDialog({title:"إعادة الحظر",targets:["👤 "+(b.name||key)],warn:BN_WARN,reason:b.reason||"",okText:"🚫 إعادة الحظر"});
+  if(!res)return;
+  try{await bnApply(key,b.name||key,res);show("تمت إعادة الحظر ✅","ok");}
+  catch(e){alert("تعذر إعادة الحظر: "+(e.message||"خطأ غير معروف"))}
+};
+window.bnDelete=async function(key){
+  const b=blockedNames.find(x=>x.key===key);
+  if(!confirm(`حذف سجل الاسم ${b?b.name:key} نهائيًا؟`))return;
+  try{
+    await deleteDoc(doc(db,"blockedNames",key));
+    blockedNames=blockedNames.filter(x=>x.key!==key);renderBlockedNames();
+    show("تم حذف السجل ✅","ok");
+  }catch(e){alert("تعذر الحذف: "+(e.message||"خطأ غير معروف"))}
 };
 
 // ===== عناوين IP المحظورة: منع عنوان IP من تسجيل أي طلب جديد =====
@@ -2176,6 +2288,7 @@ async function ensureBlocksLoaded(){
   const jobs=[];
   if(!blockedPhonesLoaded)jobs.push(window.bazarLoadBlockedPhones());
   if(!blockedIpsLoaded)jobs.push(window.bazarLoadBlockedIps());
+  if(!blockedNamesLoaded)jobs.push(window.bazarLoadBlockedNames());
   await Promise.allSettled(jobs);
 }
 window.bazarLoadFraudAlerts=async function(quiet){

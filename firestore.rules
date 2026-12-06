@@ -113,6 +113,12 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // 👤 الأسماء المحظورة (رفض استلام الطلبيات...) — معرّف الوثيقة = مفتاح الاسم المطبَّع (blockNameKey في الـ Worker).
+    // الأدمن وحده يقرأ ويكتب؛ الـ Worker يقرؤها ويزيد attempts بـ Service Account.
+    match /blockedNames/{key} {
+      allow read, write: if isAdmin();
+    }
+
     // ⏳ الطلبات غير المكتملة — يكتبها الـ Worker حصرًا (مسار /abandoned-order) بصلاحيات
     // Service Account، فلا create من المتصفح إطلاقًا. الأدمن يقرأها ويغيّر حالتها (تم الاتصال...) ويحذفها.
     match /abandonedOrders/{id} {
