@@ -81,12 +81,20 @@
 #ordersStats .os-dot.active .os-label{color:var(--c)}
 #ordersStats .os-dot[data-alert="1"] .os-ring::after{content:"";position:absolute;top:-1px;inset-inline-end:-1px;width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--white)}
 #ordersStats [data-status="all"]{--c:var(--navy);--bg:var(--bg)}
-#ordersStats [data-status="جديد"]{--c:var(--blue);--bg:var(--blue-bg)}
-#ordersStats [data-status="قيد المعالجة"]{--c:var(--orange);--bg:#fff3ea}
-#ordersStats [data-status="مكتملة"]{--c:var(--green);--bg:var(--green-bg)}
+#ordersStats [data-status="جديد"]{--c:#db2777;--bg:#fce7f3}
+#ordersStats [data-status="قيد المعالجة"]{--c:#0d9488;--bg:#ccfbf1}
+#ordersStats [data-status="مكتملة"]{--c:#15803d;--bg:#dcfce7}
+#ordersStats [data-status="قيد التسليم"]{--c:#4338ca;--bg:#e0e7ff}
 #ordersStats [data-status="ملغية"]{--c:var(--amber);--bg:var(--amber-bg)}
 #ordersStats [data-status="محظورة"]{--c:var(--red);--bg:var(--red-bg)}
-#ordersStats [data-status="غير مكتملة"]{--c:#7c3aed;--bg:#f5f3ff}
+#ordersStats [data-status="غير مكتملة"]{--c:#64748b;--bg:#f1f5f9}
+</style>
+<style>
+/* ألوان مميزة للحالات في الجدول */
+.st-processing{background:#ccfbf1!important;color:#0f766e!important;font-weight:800}
+.st-completed{background:#dcfce7!important;color:#15803d!important;font-weight:800}
+.st-delivery{background:#e0e7ff!important;color:#4338ca!important;font-weight:800}
+.st-new{background:#fce7f3!important;color:#be185d!important;font-weight:800}
 </style>
 </head>
 <body class="auth-check">
@@ -283,6 +291,7 @@
 <button class="active" data-status="all" onclick="window.setOrderStatusFilter('all')" type="button">كل الطلبات</button>
 <button data-status="جديد" onclick="window.setOrderStatusFilter('جديد')" type="button">جديدة</button>
 <button data-status="قيد المعالجة" onclick="window.setOrderStatusFilter('قيد المعالجة')" type="button">قيد المعالجة</button>
+<button data-status="قيد التسليم" onclick="window.setOrderStatusFilter('قيد التسليم')" type="button">قيد التسليم</button>
 <button data-status="مكتملة" onclick="window.setOrderStatusFilter('مكتملة')" type="button">مكتملة</button>
 <button data-status="ملغية" onclick="window.setOrderStatusFilter('ملغية')" type="button">ملغية</button>
 <button data-status="محظورة" onclick="window.setOrderStatusFilter('محظورة')" type="button">🚫 محظورة</button>
@@ -308,7 +317,7 @@
 <div class="bulk-toolbar" id="ordersBulk">
 <div class="bulk-left"><label class="select-all-label"><input id="selectAllOrders" onchange="window.toggleAllOrders(this.checked)" type="checkbox"/> تحديد كل طلبات الصفحة</label><span class="page-info" id="ordersSelectedCount">0 محدد</span></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-<select class="order-status-select-detail" id="bulkStatusSelect"><option value="">تغيير الحالة للمحدد</option><option value="جديد">جديدة</option><option value="قيد المعالجة">قيد المعالجة</option><option value="مكتملة">مكتملة</option><option value="ملغية">ملغية</option><option value="محظورة">محظورة</option></select>
+<select class="order-status-select-detail" id="bulkStatusSelect"><option value="">تغيير الحالة للمحدد</option><option value="جديد">جديدة</option><option value="قيد المعالجة">قيد المعالجة</option><option value="قيد التسليم">قيد التسليم</option><option value="مكتملة">مكتملة</option><option value="ملغية">ملغية</option><option value="محظورة">محظورة</option></select>
 <button class="outline-action bd-btn bd-btn-outline" onclick="window.applyBulkStatus()" type="button">تطبيق</button>
 <button class="bulk-delete" disabled="" id="bulkDeleteOrders" onclick="bulkDeleteOrders()" type="button">🗑 حذف المحدد</button>
 </div>
@@ -485,7 +494,7 @@
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
 <script src="admin-init.js?v=e4ff4673"></script>
-<script src="admin-app.js?v=a21f8d32" type="module"></script>
+<script src="admin-app.js?v=229d5074" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
