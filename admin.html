@@ -69,7 +69,7 @@
 </style>
 <style>
 /* ===== ملخص الطلبات: 7 دوائر في سطر واحد ===== */
-#ordersStats.os-circles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:16px 10px 14px;margin:0 0 18px;background:var(--white);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-sm)}
+#ordersStats.os-circles{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:16px 10px 14px;margin:0 0 18px;background:var(--white);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-sm)}
 #ordersStats .ostat.os-dot{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;-webkit-tap-highlight-color:transparent}
 #ordersStats .ostat.os-dot::before,#ordersStats .ostat.os-dot::after{content:none;display:none}
 #ordersStats .os-dot:focus-visible .os-ring{outline:2px solid var(--c);outline-offset:3px}
@@ -95,6 +95,16 @@
 .st-completed{background:#dcfce7!important;color:#15803d!important;font-weight:800}
 .st-delivery{background:#e0e7ff!important;color:#4338ca!important;font-weight:800}
 .st-new{background:#fce7f3!important;color:#be185d!important;font-weight:800}
+</style>
+<style>
+/* إطار وخلفية كاملة للطلبية حسب الحالة */
+.order-row-pro:has(.st-new){background:#fdf2f8!important;box-shadow:inset 0 0 0 2px #db2777!important}
+.order-row-pro:has(.st-processing){background:#f0fdfa!important;box-shadow:inset 0 0 0 2px #0d9488!important}
+.order-row-pro:has(.st-delivery){background:#eef2ff!important;box-shadow:inset 0 0 0 2px #4338ca!important}
+.order-row-pro:has(.st-completed){background:#f0fdf4!important;box-shadow:inset 0 0 0 2px #15803d!important}
+.order-row-pro:has(.st-cancelled){background:#fffbeb!important;box-shadow:inset 0 0 0 2px #d97706!important}
+.order-row-pro:has(.st-blocked){background:#fef2f2!important;box-shadow:inset 0 0 0 2px #7f1d1d!important}
+.order-row-pro:has(.st-abandoned){background:#f8fafc!important;box-shadow:inset 0 0 0 2px #64748b!important}
 </style>
 </head>
 <body class="auth-check">
@@ -305,6 +315,7 @@
 <button type="button" class="ostat os-dot active" data-status="all" aria-pressed="true" onclick="window.setOrderStatusFilter('all')"><span class="os-ring"><strong class="ostat-num" id="ordersStatTotal">0</strong></span><span class="os-label">الكل</span></button>
 <button type="button" class="ostat os-dot" data-status="جديد" aria-pressed="false" onclick="window.setOrderStatusFilter('جديد')"><span class="os-ring"><strong class="ostat-num" id="ordersStatNew">0</strong></span><span class="os-label">جديدة</span></button>
 <button type="button" class="ostat os-dot" data-status="قيد المعالجة" aria-pressed="false" onclick="window.setOrderStatusFilter('قيد المعالجة')"><span class="os-ring"><strong class="ostat-num" id="ordersStatProcessing">0</strong></span><span class="os-label">معالجة</span></button>
+<button type="button" class="ostat os-dot" data-status="قيد التسليم" aria-pressed="false" onclick="window.setOrderStatusFilter('قيد التسليم')"><span class="os-ring"><strong class="ostat-num" id="ordersStatDelivery">0</strong></span><span class="os-label">تسليم</span></button>
 <button type="button" class="ostat os-dot" data-status="مكتملة" aria-pressed="false" onclick="window.setOrderStatusFilter('مكتملة')"><span class="os-ring"><strong class="ostat-num" id="ordersStatCompleted">0</strong></span><span class="os-label">مكتملة</span></button>
 <button type="button" class="ostat os-dot" data-status="ملغية" aria-pressed="false" onclick="window.setOrderStatusFilter('ملغية')"><span class="os-ring"><strong class="ostat-num" id="ordersStatCancelled">0</strong></span><span class="os-label">ملغية</span></button>
 <button type="button" class="ostat os-dot" data-status="محظورة" aria-pressed="false" onclick="window.setOrderStatusFilter('محظورة')"><span class="os-ring"><strong class="ostat-num" id="ordersStatBlocked">0</strong></span><span class="os-label">محظورة</span></button>
@@ -494,7 +505,7 @@
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
 <script src="admin-init.js?v=e4ff4673"></script>
-<script src="admin-app.js?v=e895a42d" type="module"></script>
+<script src="admin-app.js?v=229d5074" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
