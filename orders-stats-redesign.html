@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bazar Dzair — ملخص الطلبات (تصميم جديد)</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* =========================================================
+   ملخص الطلبات — تصميم جديد
+   يمكن نسخ هذا القسم كاملًا (CSS + HTML) مكان #ordersStats
+   ========================================================= */
+:root{
+  /* الألوان والمسافات تأتي من tokens.css (يُحمَّل قبل هذا القسم) */
+}
+
+#ordersStats{
+  display:flex;flex-direction:column;gap:14px;
+  margin:0 0 18px;
+  font-family:"Tahoma","Segoe UI","Arial",sans-serif;
+  color:var(--text);
+}
+
+/* ---------- البطاقة الرئيسية: الإجمالي + شريط التوزيع ---------- */
+#ordersStats .ostat.os-total{
+  all:unset;border:0;box-sizing:border-box;cursor:pointer;
+  display:flex;flex-direction:column;gap:14px;
+  padding:18px 20px;border-radius:var(--radius-md);
+  background:linear-gradient(135deg,var(--navy) 0%,var(--navy-2) 100%);
+  color:#fff;box-shadow:var(--shadow-md);
+  transition:transform .15s ease, box-shadow .15s ease;
+}
+#ordersStats .ostat.os-total:active{transform:scale(.99)}
+#ordersStats .ostat.os-total:focus-visible{outline:2px solid var(--orange-2);outline-offset:3px}
+#ordersStats .os-total-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#ordersStats .os-total-label{font-size:13px;color:rgba(255,255,255,.78);font-weight:700}
+#ordersStats .os-total-num{font-size:34px;font-weight:900;line-height:1;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+#ordersStats .os-total-hint{font-size:12px;color:rgba(255,255,255,.6)}
+
+/* شريط التوزيع: عرض كل قطعة حسب عدد الطلبات في تلك الحالة */
+#ordersStats .os-bar{
+  display:flex;gap:3px;height:8px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.12);
+}
+#ordersStats .os-bar span{flex:var(--n,0) 0 0;min-width:0;background:var(--c);transition:flex .35s ease}
+#ordersStats .os-bar span[style*="--n:0"],#ordersStats .os-bar span:empty{display:none}
+
+/* ---------- الشبكة: ست بطاقات متساوية ---------- */
+#ordersStats .os-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+}
+
+#ordersStats .ostat{
+  all:unset;box-sizing:border-box;cursor:pointer;
+  position:relative;display:flex;flex-direction:column;gap:10px;
+  padding:14px 14px 12px;border-radius:14px;
+  background:var(--white);
+  border:1px solid var(--line);
+  box-shadow:var(--shadow-sm);
+  transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+#ordersStats .ostat:hover{border-color:var(--c);box-shadow:var(--shadow-md)}
+#ordersStats .ostat:active{transform:scale(.98)}
+#ordersStats .ostat:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+
+/* الحالة النشطة (الفلتر المختار) */
+#ordersStats .ostat.active{
+  border-color:var(--c);
+  background:linear-gradient(180deg,var(--bg) 0%,#fff 70%);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 14%,transparent);
+}
+
+#ordersStats .ostat-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#ordersStats .ostat-name{
+  display:flex;align-items:center;gap:7px;
+  font-size:12.5px;font-weight:800;color:var(--text);white-space:nowrap;
+}
+#ordersStats .ostat-dot{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+#ordersStats .ostat-num{
+  font-size:26px;font-weight:900;line-height:1;color:var(--c);
+  font-variant-numeric:tabular-nums;letter-spacing:-.3px;
+}
+#ordersStats .ostat-sub{font-size:11px;color:var(--muted);line-height:1.4;min-height:15px}
+
+/* إخفاء الأيقونات والنصوص القديمة إن بقيت داخل البطاقة */
+#ordersStats .ostat-ic,#ordersStats .ostat-top{display:none}
+
+/* تنبيه متروكة */
+#ordersStats .ostat[data-alert="1"]::after{
+  content:"";position:absolute;top:10px;inset-inline-end:10px;
+  width:7px;height:7px;border-radius:50%;background:var(--red);
+  box-shadow:0 0 0 3px var(--red-bg);
+}
+
+/* ---------- الألوان ---------- */
+#ordersStats [data-status="جديد"]{--c:var(--blue);--bg:var(--blue-bg)}
+#ordersStats [data-status="قيد المعالجة"]{--c:var(--orange);--bg:#fff3ea}
+#ordersStats [data-status="مكتملة"]{--c:var(--green);--bg:var(--green-bg)}
+#ordersStats [data-status="ملغية"]{--c:var(--amber);--bg:var(--amber-bg)}
+#ordersStats [data-status="محظورة"]{--c:var(--red);--bg:var(--red-bg)}
+#ordersStats [data-status="غير مكتملة"]{--c:#7c3aed;--bg:#f5f3ff}
+
+/* ---------- الهاتف ---------- */
+@media (max-width:520px){
+  #ordersStats .os-grid{gap:8px}
+  #ordersStats .ostat{padding:12px 10px 10px;border-radius:12px}
+  #ordersStats .ostat-name{font-size:11.5px}
+  #ordersStats .ostat-num{font-size:22px}
+  #ordersStats .ostat-sub{display:none}
+  #ordersStats .ostat.os-total{padding:16px 16px}
+  #ordersStats .os-total-num{font-size:30px}
+}
+
+/* ---------- معاينة فقط (لا تُنسخ) ---------- */
+body{margin:0;background:var(--bg);padding:24px 16px;min-height:100vh}
+.preview{max-width:760px;margin:0 auto}
+.preview h2{font-size:15px;color:var(--muted);font-weight:700;margin:0 0 12px}
+</style>
+</head>
+<body>
+<div class="preview">
+<h2>معاينة التصميم الجديد</h2>
+
+<!-- ============ بداية القسم (الـ ids والـ data-status تبقى كما هي لتعمل مع admin-app.js) ============ -->
+<section id="ordersStats" role="group" aria-label="ملخص الطلبات حسب الحالة">
+
+  <button type="button" class="ostat os-total" data-status="all" aria-pressed="false">
+    <span class="os-total-top">
+      <span>
+        <span class="os-total-label">إجمالي الطلبات</span>
+      </span>
+      <strong class="os-total-num" id="ordersStatTotal">9</strong>
+    </span>
+    <span class="os-bar" id="ordersStatBar" aria-hidden="true">
+      <span data-seg="جديد" style="--n:0;--c:var(--blue)"></span>
+      <span data-seg="قيد المعالجة" style="--n:2;--c:var(--orange)"></span>
+      <span data-seg="مكتملة" style="--n:3;--c:var(--green)"></span>
+      <span data-seg="ملغية" style="--n:2;--c:var(--amber)"></span>
+      <span data-seg="محظورة" style="--n:2;--c:var(--red)"></span>
+      <span data-seg="غير مكتملة" style="--n:0;--c:#a78bfa"></span>
+    </span>
+  </button>
+
+  <div class="os-grid">
+    <button type="button" class="ostat" data-status="جديد" aria-pressed="false">
+      <span class="ostat-head"><span class="ostat-name"><span class="ostat-dot"></span>جديدة</span><strong class="ostat-num" id="ordersStatNew">0</strong></span>
+      <span class="ostat-sub">بانتظار التأكيد</span>
+    </button>
+
+    <button type="button" class="ostat" data-status="قيد المعالجة" aria-pressed="false">
+      <span class="ostat-head"><span class="ostat-name"><span class="ostat-dot"></span>قيد المعالجة</span><strong class="ostat-num" id="ordersStatProcessing">2</strong></span>
+      <span class="ostat-sub">طلب قيد التنفيذ</span>
+    </button>
+
+    <button type="button" class="ostat" data-status="مكتملة" aria-pressed="false">
+      <span class="ostat-head"><span class="ostat-name"><span class="ostat-dot"></span>مكتملة</span><strong class="ostat-num" id="ordersStatCompleted">3</strong></span>
+      <span class="ostat-sub">طلب مُسلَّم</span>
+    </button>
+
+    <button type="button" class="ostat" data-status="ملغية" aria-pressed="false">
+      <span class="ostat-head"><span class="ostat-name"><span class="ostat-dot"></span>ملغية</span><strong class="ostat-num" id="ordersStatCancelled">2</strong></span>
+      <span class="ostat-sub">منتج غير متوفر</span>
+    </button>
+
+    <button type="button" class="ostat" data-status="محظورة" aria-pressed="false">
+      <span class="ostat-head"><span class="ostat-name"><span class="ostat-dot"></span>محظورة</span><strong class="ostat-num" id="ordersStatBlocked">2</strong></span>
+      <span class="ostat-sub">روتور / طلبات وهمية</span>
+    </button>
+
+    <button type="button" class="ostat" data-status="غير مكتملة" aria-pressed="false" data-alert="0">
+      <span class="ostat-head"><span class="ostat-name"><span class="ostat-dot"></span>متروكة</span><strong class="ostat-num" id="ordersStatAbandoned">0</strong></span>
+      <span class="ostat-sub">لم يؤكدوا الطلب</span>
+    </button>
+  </div>
+
+</section>
+<!-- ============ نهاية القسم ============ -->
+</div>
+
+<script>
+/* هذا السكربت للمعاينة فقط: يحسب عرض قطع شريط التوزيع من الأرقام الحالية.
+   في لوحة التحكم أضف نفس المنطق داخل renderOrdersStats بعد تعيين الأرقام. */
+(function(){
+  const ids={"جديد":"ordersStatNew","قيد المعالجة":"ordersStatProcessing","مكتملة":"ordersStatCompleted","ملغية":"ordersStatCancelled","محظورة":"ordersStatBlocked","غير مكتملة":"ordersStatAbandoned"};
+  const bar=document.getElementById("ordersStatBar");
+  function paintBar(){
+    bar.querySelectorAll("[data-seg]").forEach(seg=>{
+      const el=document.getElementById(ids[seg.dataset.seg]);
+      seg.style.setProperty("--n",el?(parseInt(el.textContent.replace(/\D/g,""),10)||0):0);
+    });
+  }
+  paintBar();
+  /* مثال تفاعل: النقر يفعّل الحالة */
+  document.querySelectorAll("#ordersStats .ostat").forEach(b=>b.addEventListener("click",()=>{
+    document.querySelectorAll("#ordersStats .ostat").forEach(x=>{x.classList.remove("active");x.setAttribute("aria-pressed","false");});
+    b.classList.add("active");b.setAttribute("aria-pressed","true");
+  }));
+})();
+</script>
+</body>
+</html>
