@@ -1271,17 +1271,6 @@ function bazarFlagField(id){
     setTimeout(()=>{try{e.focus({preventScroll:true});}catch(_e){}},350);
   }catch(_e){}
 }
-// رسالة حظر الاسم: تُظهر السبب الذي كتبه الأدمن (بالعربية)، وبالفرنسية نترجم سبب «رفض الاستلام» فقط.
-function bazarNameBlockedMsg(reason){
-  const lang=window.BazarI18n?BazarI18n.getLang():"ar";
-  const r=String(reason||"").trim();
-  if(lang==="fr"){
-    return /رفض استلام/.test(r)
-      ?"Vous ne pouvez plus passer de commande : refus de réception de commandes précédentes (retour). Si c'est une erreur, contactez-nous par téléphone."
-      :"Vous ne pouvez pas passer de commande avec ce nom. Si c'est une erreur, contactez-nous par téléphone.";
-  }
-  return "تم حظرك من تسجيل الطلبات"+(r?" لسبب: "+r:"")+". إن كان هذا خطأ تواصل معنا هاتفيًا.";
-}
 async function bazarSendOrderToWorker(payload){
   const ctrl=new AbortController();
   const timer=setTimeout(()=>ctrl.abort(),15000);
@@ -1321,6 +1310,9 @@ if(!/^0[5-7][0-9]{8}$/.test(ph)){toast(pt("toast_invalid_phone"),4500);bazarFlag
 const opts=computeDeliveryOptions(w);
 const chosen=selectedDeliveryType&&opts[selectedDeliveryType]?opts[selectedDeliveryType]:null;
 if(!chosen){toast(pt("toast_delivery_unavailable"),4500);bazarFlagField("wilaya");return}
+// المحظور (هاتف/IP/اسم) يرى تحذير واتساب بدل نافذة «هل أنت متأكد». الفحص يبدأ مسبقًا أثناء كتابة الاسم والهاتف،
+// فلا يتأخر الزبون العادي؛ إن لم يصل الجواب خلال 1.5 ثانية نكمل كالمعتاد (الـ Worker يرفض المحظور عند الإرسال على أي حال).
+if(await Promise.race([bazarBlockProbe(n,ph),new Promise(r=>setTimeout(()=>r(false),1500))])){bazarShowBlockedWarning();return}
 if(!(await bazarConfirmOrderIntent())) return; // تأكيد نية الشراء قبل الإرسال
   let identityImgs=null;
   if(product&&product.identityCheck===true){ identityImgs=await bazarCollectIdentity(); if(!identityImgs) return; }
@@ -1357,7 +1349,8 @@ if(wr.outcome==="unavailable"&&wr.code!=="network"){
 }
 if(wr.outcome==="blocked"){
   const e=new Error("blocked");
-  e.userMessage=wr.code==="name_blocked"?bazarNameBlockedMsg(wr.reason):pt("order_blocked");
+  e.userMessage=pt("order_blocked");
+  e.silent=true;bazarShowBlockedWarning();
   throw e;
 }
 if(wr.outcome==="rejected"){
@@ -1392,7 +1385,7 @@ window.location.href="/success.html";
 
 }catch(err){
   console.error("order submit failed:",err);
-  toast(err&&err.userMessage?err.userMessage+" ⚠️":pt("toast_order_failed"),7000);
+  if(!(err&&err.silent))toast(err&&err.userMessage?err.userMessage+" ⚠️":pt("toast_order_failed"),7000);
   window.__bazarSubmittingOrder=false;if(btn){btn.disabled=false;btn.style.opacity="";btn.style.pointerEvents=""}
 }};
 // ===== طلبات غير مكتملة: يصلك إشعار Telegram إن كتب الزبون اسمه ورقمه الصحيح ثم غادر دون تأكيد =====
@@ -2106,6 +2099,59 @@ load();
 
 ;(function(){try{var a=document.querySelector('.checkout-links a[href^="/policies.html"]');if(a)a.addEventListener("click",function(){a.href="/policies.html?back="+encodeURIComponent(location.pathname+location.search)+"#returns";});}catch(e){}})();
 
+
+
+// ===== تحذير المحظورين: يظهر بدل «هل أنت متأكد» ولا يظهر لغيرهم =====
+const BAZAR_WA_NUMBER="213542195834";
+let bzBlockCache={key:"",p:null};
+function bazarBlockProbe(n,ph){
+  const key=ph+"|"+String(n||"").trim().toLowerCase();
+  if(bzBlockCache.key===key&&bzBlockCache.p)return bzBlockCache.p;
+  const ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(),4000);
+  // text/plain = طلب بسيط بلا preflight. أي فشل = غير محظور (الـ Worker يفرض الحظر الفعلي عند إرسال الطلب).
+  const pr=fetch("https://noisy-lake-ace8.a-bazar-dzair-pro.workers.dev/check-blocked",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({customerName:String(n||"").trim(),customerPhone:ph}),signal:ctrl.signal})
+    .then(r=>r.json()).then(b=>!!(b&&b.blocked===true)).catch(()=>false).finally(()=>clearTimeout(timer));
+  bzBlockCache={key,p:pr};
+  return pr;
+}
+(function(){
+  const co=document.getElementById("checkout");if(!co)return;
+  let t=null;
+  ["input","change"].forEach(ev=>co.addEventListener(ev,()=>{
+    clearTimeout(t);
+    t=setTimeout(()=>{
+      try{
+        const n=(document.getElementById("customerName")||{}).value||"";
+        const ph=bazarNormPhone((document.getElementById("customerPhone")||{}).value||"");
+        if(n.trim().length>=2&&/^0[5-7][0-9]{8}$/.test(ph))bazarBlockProbe(n,ph);
+      }catch(_e){}
+    },800);
+  }));
+})();
+function bazarShowBlockedWarning(){
+  if(document.getElementById("bazarBlockedOverlay"))return;
+  const fr=(window.BazarI18n?BazarI18n.getLang():"ar")==="fr";
+  const wa="https://wa.me/"+BAZAR_WA_NUMBER+"?text="+encodeURIComponent(fr?"Bonjour, j'ai une question concernant l'enregistrement d'une commande.":"السلام عليكم، لدي استفسار بخصوص تسجيل طلبية.");
+  const ov=document.createElement("div");
+  ov.id="bazarBlockedOverlay";
+  ov.setAttribute("role","alertdialog");
+  ov.setAttribute("aria-modal","true");
+  ov.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit";
+  ov.innerHTML=
+    '<div style="background:#fff;border-radius:18px;max-width:380px;width:100%;padding:24px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);direction:'+(fr?"ltr":"rtl")+'">'+
+      '<div style="font-size:40px;line-height:1">⛔</div>'+
+      '<h3 style="margin:10px 0 8px;font-size:18px;color:#b42318">'+(fr?"Vous ne pouvez pas passer de commande":"لا يمكنك تسجيل طلبية")+'</h3>'+
+      '<p style="margin:0 0 18px;font-size:14px;line-height:1.8;color:#475467">'+(fr?"Pour toute question, écrivez-nous sur WhatsApp.":"للاستفسار راسلنا على واتساب.")+'</p>'+
+      '<a href="'+wa+'" target="_blank" rel="noopener" style="display:block;padding:12px;border-radius:12px;background:#16a34a;color:#fff;font-weight:700;font-size:15px;text-decoration:none;margin-bottom:10px">💬 '+(fr?"Écrire sur WhatsApp":"مراسلتنا على واتساب")+'</a>'+
+      '<button type="button" data-close="1" style="width:100%;padding:11px;border-radius:12px;border:1px solid #d0d5dd;background:#f9fafb;color:#344054;font-weight:700;font-size:14px;cursor:pointer">'+(fr?"Fermer":"إغلاق")+'</button>'+
+    '</div>';
+  const close=()=>{document.removeEventListener("keydown",onKey);ov.remove();};
+  const onKey=e=>{if(e.key==="Escape")close();};
+  ov.addEventListener("click",e=>{if(e.target===ov||e.target.closest("[data-close]"))close();});
+  document.addEventListener("keydown",onKey);
+  document.body.appendChild(ov);
+}
 
 // ===== تأكيد نية الشراء (نعم / لا) قبل إرسال الطلب =====
 function bazarConfirmOrderIntent(){
