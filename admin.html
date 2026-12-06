@@ -59,6 +59,14 @@
 }
 </style>
 <style>#bootLoader{display:none}.auth-check #bootLoader{display:flex;position:fixed;inset:0;z-index:999;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#f5f7fa;font-family:Tahoma,Arial,sans-serif;color:#182536}#bootLoader .bl-logo{font-size:26px;font-weight:800}#bootLoader .bl-logo b{color:#ff6a00}#bootLoader .bl-bar{width:140px;height:4px;border-radius:4px;background:#e1e6ee;overflow:hidden}#bootLoader .bl-bar::after{content:"";display:block;width:40%;height:100%;background:#ff6a00;animation:blSlide 1s ease-in-out infinite}@keyframes blSlide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}</style>
+<style>
+/* ملغية = منتج غير متوفر (كهرماني) */
+.st-cancelled{background:#fff6e5!important;color:#b45309!important;border:1px solid #fde3a7!important;font-weight:800}
+/* محظورة = روتور / وهمية / مزعج (أحمر داكن + تمييز الصف) */
+.st-blocked{background:#7f1d1d!important;color:#fff!important;font-weight:800}
+.order-row-pro:has(.st-blocked){background:#fff5f5;box-shadow:inset 4px 0 0 #7f1d1d}
+.order-row-pro:has(.st-cancelled){background:#fffdf7;box-shadow:inset 4px 0 0 #d97706}
+</style>
 </head>
 <body class="auth-check">
 <div id="bootLoader"><div class="bl-logo">Bazar <b>Dzair</b></div><div class="bl-bar"></div></div>
@@ -256,6 +264,8 @@
 <button data-status="قيد المعالجة" onclick="window.setOrderStatusFilter('قيد المعالجة')" type="button">قيد المعالجة</button>
 <button data-status="مكتملة" onclick="window.setOrderStatusFilter('مكتملة')" type="button">مكتملة</button>
 <button data-status="ملغية" onclick="window.setOrderStatusFilter('ملغية')" type="button">ملغية</button>
+<button data-status="محظورة" onclick="window.setOrderStatusFilter('محظورة')" type="button">🚫 محظورة</button>
+<button type="button" onclick="window.reclassifyBlockedCancelled()">🔁 ترحيل الملغيات المحظورة</button>
 <button data-status="غير مكتملة" onclick="window.setOrderStatusFilter('غير مكتملة')" type="button">غير مكتملة</button>
 </div>
 </div>
@@ -266,7 +276,8 @@
 <button type="button" class="ostat" data-status="غير مكتملة" aria-pressed="false" style="--c:#7c3aed;--bg:#f5f0ff;--ring:#7c3aed26" onclick="window.setOrderStatusFilter('غير مكتملة')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">📞</span><span class="ostat-label">طلبيات متروكة</span></span><strong class="ostat-num" id="ordersStatAbandoned">0</strong><span class="ostat-sub">غير مكتملة — تحتاج اتصالًا</span></button>
 <button type="button" class="ostat" data-status="قيد المعالجة" aria-pressed="false" style="--c:#d97706;--bg:#fff6e5;--ring:#d9770626" onclick="window.setOrderStatusFilter('قيد المعالجة')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">⏳</span><span class="ostat-label">قيد المعالجة</span></span><strong class="ostat-num" id="ordersStatProcessing">0</strong><span class="ostat-sub">طلب قيد التنفيذ</span></button>
 <button type="button" class="ostat" data-status="مكتملة" aria-pressed="false" style="--c:#16a34a;--bg:#ecfaf1;--ring:#16a34a26" onclick="window.setOrderStatusFilter('مكتملة')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">✅</span><span class="ostat-label">مكتملة</span></span><strong class="ostat-num" id="ordersStatCompleted">0</strong><span class="ostat-sub">طلب مُسلَّم</span></button>
-<button type="button" class="ostat" data-status="ملغية" aria-pressed="false" style="--c:#dc2626;--bg:#feeeee;--ring:#dc262626" onclick="window.setOrderStatusFilter('ملغية')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">❌</span><span class="ostat-label">ملغية</span></span><strong class="ostat-num" id="ordersStatCancelled">0</strong><span class="ostat-sub">طلبية ملغاة</span></button>
+<button type="button" class="ostat" data-status="ملغية" aria-pressed="false" style="--c:#d97706;--bg:#fff6e5;--ring:#d9770626" onclick="window.setOrderStatusFilter('ملغية')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">❌</span><span class="ostat-label">ملغية</span></span><strong class="ostat-num" id="ordersStatCancelled">0</strong><span class="ostat-sub">طلبية ملغاة</span></button>
+<button type="button" class="ostat" data-status="محظورة" aria-pressed="false" style="--c:#7f1d1d;--bg:#fde8e8;--ring:#7f1d1d26" onclick="window.setOrderStatusFilter('محظورة')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">🚫</span><span class="ostat-label">محظورة</span></span><strong class="ostat-num" id="ordersStatBlocked">0</strong><span class="ostat-sub">روتور / طلبات وهمية</span></button>
 <button type="button" class="ostat" data-status="all" aria-pressed="false" style="--c:#475569;--bg:#f1f5f9;--ring:#47556926" onclick="window.setOrderStatusFilter('all')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">📦</span><span class="ostat-label">كل الطلبات</span></span><strong class="ostat-num" id="ordersStatTotal">0</strong><span class="ostat-sub">إجمالي الطلبات</span></button>
 </div>
 <div class="panel">
@@ -276,7 +287,7 @@
 <div class="bulk-toolbar" id="ordersBulk">
 <div class="bulk-left"><label class="select-all-label"><input id="selectAllOrders" onchange="window.toggleAllOrders(this.checked)" type="checkbox"/> تحديد كل طلبات الصفحة</label><span class="page-info" id="ordersSelectedCount">0 محدد</span></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-<select class="order-status-select-detail" id="bulkStatusSelect"><option value="">تغيير الحالة للمحدد</option><option value="جديد">جديدة</option><option value="قيد المعالجة">قيد المعالجة</option><option value="مكتملة">مكتملة</option><option value="ملغية">ملغية</option></select>
+<select class="order-status-select-detail" id="bulkStatusSelect"><option value="">تغيير الحالة للمحدد</option><option value="جديد">جديدة</option><option value="قيد المعالجة">قيد المعالجة</option><option value="مكتملة">مكتملة</option><option value="ملغية">ملغية</option><option value="محظورة">محظورة</option></select>
 <button class="outline-action bd-btn bd-btn-outline" onclick="window.applyBulkStatus()" type="button">تطبيق</button>
 <button class="bulk-delete" disabled="" id="bulkDeleteOrders" onclick="bulkDeleteOrders()" type="button">🗑 حذف المحدد</button>
 </div>
