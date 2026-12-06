@@ -800,6 +800,8 @@ function renderOrdersStats(all){
   set("ordersStatCancelled",all.filter(o=>stOf(o)==="ملغية").length);
   set("ordersStatBlocked",all.filter(o=>stOf(o)==="محظورة").length);
   set("ordersStatAbandoned",ab);
+  // حصة كل دائرة من الإجمالي (تُرسم كحلقة تقدّم)
+  {const tot=all.length||0;document.querySelectorAll("#ordersStats .os-dot").forEach(b=>{const s=b.dataset.status;const cnt=s==="all"?tot:(s==="غير مكتملة"?ab:all.filter(o=>stOf(o)===s).length);const v=s==="all"?100:(tot?Math.round(cnt/tot*100):0);const r=b.querySelector(".os-ring");if(r)r.style.setProperty("--p",v);if(s==="غير مكتملة")b.dataset.alert=ab>0?"1":"0";});}
   document.querySelectorAll("#ordersStats .ostat").forEach(b=>{
     const on=b.dataset.status===orderStatusFilter;
     b.classList.toggle("active",on); b.setAttribute("aria-pressed",on?"true":"false");

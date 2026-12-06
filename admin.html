@@ -67,6 +67,27 @@
 .order-row-pro:has(.st-blocked){background:#fff5f5;box-shadow:inset 4px 0 0 #7f1d1d}
 .order-row-pro:has(.st-cancelled){background:#fffdf7;box-shadow:inset 4px 0 0 #d97706}
 </style>
+<style>
+/* ===== ملخص الطلبات: 7 دوائر في سطر واحد ===== */
+#ordersStats.os-circles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;padding:16px 10px 14px;margin:0 0 18px;background:var(--white);border:1px solid var(--line);border-radius:var(--radius-md);box-shadow:var(--shadow-sm)}
+#ordersStats .ostat.os-dot{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;-webkit-tap-highlight-color:transparent}
+#ordersStats .ostat.os-dot::before,#ordersStats .ostat.os-dot::after{content:none;display:none}
+#ordersStats .os-dot:focus-visible .os-ring{outline:2px solid var(--c);outline-offset:3px}
+#ordersStats .os-dot:active .os-ring{transform:scale(.94)}
+#ordersStats .os-ring{position:relative;width:min(100%,54px);aspect-ratio:1/1;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p,0) * 1%), var(--line) 0);display:grid;place-items:center;transition:transform .15s ease,box-shadow .2s ease}
+#ordersStats .ostat-num{position:absolute;inset:4px;border-radius:50%;background:var(--white);display:grid;place-items:center;font-size:clamp(13px,3.6vw,18px);font-weight:900;line-height:1;color:var(--c);font-variant-numeric:tabular-nums;margin:0}
+#ordersStats .os-label{font-size:clamp(9.5px,2.5vw,11px);font-weight:800;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+#ordersStats .os-dot.active .os-ring{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c)}
+#ordersStats .os-dot.active .os-label{color:var(--c)}
+#ordersStats .os-dot[data-alert="1"] .os-ring::after{content:"";position:absolute;top:-1px;inset-inline-end:-1px;width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px var(--white)}
+#ordersStats [data-status="all"]{--c:var(--navy);--bg:var(--bg)}
+#ordersStats [data-status="جديد"]{--c:var(--blue);--bg:var(--blue-bg)}
+#ordersStats [data-status="قيد المعالجة"]{--c:var(--orange);--bg:#fff3ea}
+#ordersStats [data-status="مكتملة"]{--c:var(--green);--bg:var(--green-bg)}
+#ordersStats [data-status="ملغية"]{--c:var(--amber);--bg:var(--amber-bg)}
+#ordersStats [data-status="محظورة"]{--c:var(--red);--bg:var(--red-bg)}
+#ordersStats [data-status="غير مكتملة"]{--c:#7c3aed;--bg:#f5f3ff}
+</style>
 </head>
 <body class="auth-check">
 <div id="bootLoader"><div class="bl-logo">Bazar <b>Dzair</b></div><div class="bl-bar"></div></div>
@@ -271,14 +292,14 @@
 </div>
 </div>
 </div>
-<div class="ostats" id="ordersStats" role="group" aria-label="تصفية الطلبات حسب الحالة">
-<button type="button" class="ostat" data-status="جديد" aria-pressed="false" style="--c:#2563eb;--bg:#eff5ff;--ring:#2563eb26" onclick="window.setOrderStatusFilter('جديد')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">🆕</span><span class="ostat-label">طلبيات جديدة</span></span><strong class="ostat-num" id="ordersStatNew">0</strong><span class="ostat-sub">بانتظار التأكيد</span></button>
-<button type="button" class="ostat" data-status="غير مكتملة" aria-pressed="false" style="--c:#7c3aed;--bg:#f5f0ff;--ring:#7c3aed26" onclick="window.setOrderStatusFilter('غير مكتملة')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">📞</span><span class="ostat-label">طلبيات متروكة</span></span><strong class="ostat-num" id="ordersStatAbandoned">0</strong><span class="ostat-sub">غير مكتملة — تحتاج اتصالًا</span></button>
-<button type="button" class="ostat" data-status="قيد المعالجة" aria-pressed="false" style="--c:#d97706;--bg:#fff6e5;--ring:#d9770626" onclick="window.setOrderStatusFilter('قيد المعالجة')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">⏳</span><span class="ostat-label">قيد المعالجة</span></span><strong class="ostat-num" id="ordersStatProcessing">0</strong><span class="ostat-sub">طلب قيد التنفيذ</span></button>
-<button type="button" class="ostat" data-status="مكتملة" aria-pressed="false" style="--c:#16a34a;--bg:#ecfaf1;--ring:#16a34a26" onclick="window.setOrderStatusFilter('مكتملة')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">✅</span><span class="ostat-label">مكتملة</span></span><strong class="ostat-num" id="ordersStatCompleted">0</strong><span class="ostat-sub">طلب مُسلَّم</span></button>
-<button type="button" class="ostat" data-status="ملغية" aria-pressed="false" style="--c:#d97706;--bg:#fff6e5;--ring:#d9770626" onclick="window.setOrderStatusFilter('ملغية')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">❌</span><span class="ostat-label">ملغية</span></span><strong class="ostat-num" id="ordersStatCancelled">0</strong><span class="ostat-sub">طلبية ملغاة</span></button>
-<button type="button" class="ostat" data-status="محظورة" aria-pressed="false" style="--c:#7f1d1d;--bg:#fde8e8;--ring:#7f1d1d26" onclick="window.setOrderStatusFilter('محظورة')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">🚫</span><span class="ostat-label">محظورة</span></span><strong class="ostat-num" id="ordersStatBlocked">0</strong><span class="ostat-sub">روتور / طلبات وهمية</span></button>
-<button type="button" class="ostat" data-status="all" aria-pressed="false" style="--c:#475569;--bg:#f1f5f9;--ring:#47556926" onclick="window.setOrderStatusFilter('all')"><span class="ostat-dot" aria-hidden="true"></span><span class="ostat-top"><span class="ostat-ic">📦</span><span class="ostat-label">كل الطلبات</span></span><strong class="ostat-num" id="ordersStatTotal">0</strong><span class="ostat-sub">إجمالي الطلبات</span></button>
+<div class="ostats os-circles" id="ordersStats" role="group" aria-label="تصفية الطلبات حسب الحالة">
+<button type="button" class="ostat os-dot active" data-status="all" aria-pressed="true" onclick="window.setOrderStatusFilter('all')"><span class="os-ring"><strong class="ostat-num" id="ordersStatTotal">0</strong></span><span class="os-label">الكل</span></button>
+<button type="button" class="ostat os-dot" data-status="جديد" aria-pressed="false" onclick="window.setOrderStatusFilter('جديد')"><span class="os-ring"><strong class="ostat-num" id="ordersStatNew">0</strong></span><span class="os-label">جديدة</span></button>
+<button type="button" class="ostat os-dot" data-status="قيد المعالجة" aria-pressed="false" onclick="window.setOrderStatusFilter('قيد المعالجة')"><span class="os-ring"><strong class="ostat-num" id="ordersStatProcessing">0</strong></span><span class="os-label">معالجة</span></button>
+<button type="button" class="ostat os-dot" data-status="مكتملة" aria-pressed="false" onclick="window.setOrderStatusFilter('مكتملة')"><span class="os-ring"><strong class="ostat-num" id="ordersStatCompleted">0</strong></span><span class="os-label">مكتملة</span></button>
+<button type="button" class="ostat os-dot" data-status="ملغية" aria-pressed="false" onclick="window.setOrderStatusFilter('ملغية')"><span class="os-ring"><strong class="ostat-num" id="ordersStatCancelled">0</strong></span><span class="os-label">ملغية</span></button>
+<button type="button" class="ostat os-dot" data-status="محظورة" aria-pressed="false" onclick="window.setOrderStatusFilter('محظورة')"><span class="os-ring"><strong class="ostat-num" id="ordersStatBlocked">0</strong></span><span class="os-label">محظورة</span></button>
+<button type="button" class="ostat os-dot" data-status="غير مكتملة" aria-pressed="false" data-alert="0" onclick="window.setOrderStatusFilter('غير مكتملة')"><span class="os-ring"><strong class="ostat-num" id="ordersStatAbandoned">0</strong></span><span class="os-label">متروكة</span></button>
 </div>
 <div class="panel">
 <div class="orders-toolbar">
@@ -464,7 +485,7 @@
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
 <script src="admin-init.js?v=e4ff4673"></script>
-<script src="admin-app.js?v=35926eeb" type="module"></script>
+<script src="admin-app.js?v=229d5074" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
