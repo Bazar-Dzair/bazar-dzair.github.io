@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bazar Dzair — ملخص الطلبات (دوائر)</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+/* =========================================================
+   ملخص الطلبات — 7 دوائر في سطر واحد
+   كل دائرة: حلقة تبيّن حصة الحالة من إجمالي الطلبات، والرقم في الوسط،
+   والاسم تحتها. الدائرة النشطة تُبرز بهالة ملونة.
+   انسخ قسم #ordersStats مع هذا الـ CSS مكان القديم.
+   ========================================================= */
+
+#ordersStats{
+  display:grid;
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:4px;
+  padding:16px 10px 14px;
+  margin:0 0 18px;
+  background:var(--white);
+  border:1px solid var(--line);
+  border-radius:var(--radius-md);
+  box-shadow:var(--shadow-sm);
+  font-family:"Tahoma","Segoe UI",Arial,sans-serif;
+  color:var(--text);
+}
+
+/* ---------- الزر الواحد لكل دائرة ---------- */
+#ordersStats .ostat.os-dot{
+  all:unset;box-sizing:border-box;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:7px;
+  min-width:0;
+  -webkit-tap-highlight-color:transparent;
+}
+#ordersStats .os-dot:focus-visible .os-ring{outline:2px solid var(--c);outline-offset:3px}
+#ordersStats .os-dot:active .os-ring{transform:scale(.94)}
+
+/* ---------- الحلقة ---------- */
+#ordersStats .os-ring{
+  position:relative;
+  width:clamp(40px,12vw,54px);
+  aspect-ratio:1/1;
+  border-radius:50%;
+  background:conic-gradient(var(--c) calc(var(--p,0) * 1%), var(--line) 0);
+  display:grid;place-items:center;
+  transition:transform .15s ease, box-shadow .2s ease;
+}
+
+/* الرقم داخل دائرة بيضاء تُكوّن سماكة الحلقة */
+#ordersStats .ostat-num{
+  position:absolute;inset:4px;
+  border-radius:50%;
+  background:var(--white);
+  display:grid;place-items:center;
+  font-size:clamp(14px,4vw,18px);font-weight:900;line-height:1;
+  color:var(--c);
+  font-variant-numeric:tabular-nums;
+}
+
+/* اسم الحالة تحت الدائرة */
+#ordersStats .os-label{
+  font-size:clamp(9.5px,2.6vw,11px);font-weight:800;color:var(--muted);
+  white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+  line-height:1.2;
+}
+
+/* الحالة النشطة */
+#ordersStats .os-dot.active .os-ring{box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--c)}
+#ordersStats .os-dot.active .os-label{color:var(--c)}
+
+/* إخفاء العناصر القديمة إن بقيت */
+#ordersStats .ostat-ic,#ordersStats .ostat-top,#ordersStats .ostat-head,#ordersStats .ostat-sub,#ordersStats .os-share,#ordersStats .os-info,#ordersStats .os-meter{display:none}
+
+/* نقطة تنبيه لـ "متروكة" */
+#ordersStats .os-dot[data-alert="1"] .os-ring::after{
+  content:"";position:absolute;top:-1px;inset-inline-end:-1px;
+  width:10px;height:10px;border-radius:50%;
+  background:var(--red);box-shadow:0 0 0 2px var(--white);
+}
+
+/* ---------- الألوان ---------- */
+#ordersStats [data-status="all"]{--c:var(--navy);--bg:var(--bg)}
+#ordersStats [data-status="جديد"]{--c:var(--blue);--bg:var(--blue-bg)}
+#ordersStats [data-status="قيد المعالجة"]{--c:var(--orange);--bg:#fff3ea}
+#ordersStats [data-status="مكتملة"]{--c:var(--green);--bg:var(--green-bg)}
+#ordersStats [data-status="ملغية"]{--c:var(--amber);--bg:var(--amber-bg)}
+#ordersStats [data-status="محظورة"]{--c:var(--red);--bg:var(--red-bg)}
+#ordersStats [data-status="غير مكتملة"]{--c:#7c3aed;--bg:#f5f3ff}
+
+/* ---------- معاينة فقط ---------- */
+body{margin:0;background:var(--bg);padding:24px 12px;min-height:100vh}
+.preview{max-width:420px;margin:0 auto}
+.preview h2{font-size:15px;color:var(--muted);font-weight:700;margin:0 0 12px}
+</style>
+</head>
+<body>
+<div class="preview">
+<h2>معاينة: ملخص الطلبات دوائر</h2>
+
+<!-- الـ ids و data-status تبقى كما هي لتعمل مع admin-app.js -->
+<section id="ordersStats" role="group" aria-label="ملخص الطلبات حسب الحالة">
+
+  <button type="button" class="ostat os-dot" data-status="all" aria-pressed="false">
+    <span class="os-ring"><strong class="ostat-num" id="ordersStatTotal">9</strong></span>
+    <span class="os-label">الكل</span>
+  </button>
+
+  <button type="button" class="ostat os-dot" data-status="جديد" aria-pressed="false">
+    <span class="os-ring"><strong class="ostat-num" id="ordersStatNew">0</strong></span>
+    <span class="os-label">جديدة</span>
+  </button>
+
+  <button type="button" class="ostat os-dot" data-status="قيد المعالجة" aria-pressed="false">
+    <span class="os-ring"><strong class="ostat-num" id="ordersStatProcessing">2</strong></span>
+    <span class="os-label">معالجة</span>
+  </button>
+
+  <button type="button" class="ostat os-dot" data-status="مكتملة" aria-pressed="false">
+    <span class="os-ring"><strong class="ostat-num" id="ordersStatCompleted">3</strong></span>
+    <span class="os-label">مكتملة</span>
+  </button>
+
+  <button type="button" class="ostat os-dot" data-status="ملغية" aria-pressed="false">
+    <span class="os-ring"><strong class="ostat-num" id="ordersStatCancelled">2</strong></span>
+    <span class="os-label">ملغية</span>
+  </button>
+
+  <button type="button" class="ostat os-dot" data-status="محظورة" aria-pressed="false">
+    <span class="os-ring"><strong class="ostat-num" id="ordersStatBlocked">2</strong></span>
+    <span class="os-label">محظورة</span>
+  </button>
+
+  <button type="button" class="ostat os-dot" data-status="غير مكتملة" aria-pressed="false" data-alert="0">
+    <span class="os-ring"><strong class="ostat-num" id="ordersStatAbandoned">0</strong></span>
+    <span class="os-label">متروكة</span>
+  </button>
+
+</section>
+</div>
+
+<script>
+/* للمعاينة: يحسب حصة كل دائرة من الإجمالي. في اللوحة أضف هذا داخل renderOrdersStats بعد تعيين الأرقام. */
+(function(){
+  const ids={"جديد":"ordersStatNew","قيد المعالجة":"ordersStatProcessing","مكتملة":"ordersStatCompleted","ملغية":"ordersStatCancelled","محظورة":"ordersStatBlocked","غير مكتملة":"ordersStatAbandoned"};
+  const num=id=>parseInt((document.getElementById(id)||{}).textContent||"0",10)||0;
+  function paint(){
+    const total=num("ordersStatTotal")||Object.values(ids).reduce((s,id)=>s+num(id),0);
+    document.querySelectorAll("#ordersStats .os-dot").forEach(b=>{
+      const s=b.dataset.status;
+      const value=s==="all"?100:(total?Math.round(num(ids[s])/total*100):0);
+      b.querySelector(".os-ring").style.setProperty("--p",value);
+    });
+  }
+  paint();
+  document.querySelectorAll("#ordersStats .os-dot").forEach(b=>b.addEventListener("click",()=>{
+    document.querySelectorAll("#ordersStats .os-dot").forEach(x=>{x.classList.remove("active");x.setAttribute("aria-pressed","false");});
+    b.classList.add("active");b.setAttribute("aria-pressed","true");
+  }));
+})();
+</script>
+</body>
+</html>
