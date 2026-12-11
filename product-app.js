@@ -2161,18 +2161,34 @@ function bazarConfirmOrderIntent(){
     ov.id="bazarConfirmOverlay";
     ov.setAttribute("role","dialog");
     ov.setAttribute("aria-modal","true");
-    ov.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit";
+    ov.style.cssText="position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:inherit;overflow-y:auto";
     ov.innerHTML=
-      '<div style="background:#fff;border-radius:18px;max-width:380px;width:100%;padding:24px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);direction:rtl">'+
+      '<div style="background:#fff;border-radius:18px;max-width:380px;width:100%;padding:24px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);direction:rtl;margin:auto">'+
         '<div style="font-size:40px;line-height:1">🛒</div>'+
         '<h3 style="margin:10px 0 6px;font-size:18px;color:#1c2b40">هل أنت متأكد أنك تريد تأكيد هذا الطلب؟</h3>'+
         '<p style="margin:0 0 4px;font-size:13px;color:#667085">الدفع عند الاستلام، لن تدفع أي شيء الآن.</p>'+
-        '<p style="margin:0 0 18px;font-size:12px;color:#98a2b3;direction:ltr">Confirmez-vous vraiment cette commande ? Paiement à la livraison.</p>'+
+        '<p style="margin:0 0 14px;font-size:12px;color:#98a2b3;direction:ltr">Confirmez-vous vraiment cette commande ? Paiement à la livraison.</p>'+
+        '<div style="background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:12px;margin:0 0 14px;text-align:right">'+
+          '<p style="margin:0 0 6px;font-weight:700;color:#9a3412;font-size:13px">⚠️ تنبيه مهم</p>'+
+          '<p style="margin:0 0 8px;font-size:12.5px;line-height:1.8;color:#7c2d12">إذا سبق لك طلب هذا المنتج من متجر آخر، يرجى عدم تأكيد هذه الطلبية. فتكرار الطلب ثم إلغاؤه يسبب خسائر للمتجر ويؤخر طلبيات الزبائن الآخرين الذين ينتظرون توصيل مشترياتهم.</p>'+
+          '<p style="margin:0;font-size:11.5px;line-height:1.6;color:#9a3412;direction:ltr;text-align:left">Si vous avez déjà commandé ce produit ailleurs, merci de ne pas confirmer. Une commande en double puis annulée nous cause des pertes et retarde les autres clients.</p>'+
+        '</div>'+
+        '<label style="display:flex;align-items:flex-start;gap:8px;margin:0 0 16px;cursor:pointer;text-align:right;font-size:13px;color:#344054;line-height:1.7">'+
+          '<input type="checkbox" id="bazarConfirmCheck" style="margin-top:5px;width:16px;height:16px;flex-shrink:0;accent-color:#16a34a;cursor:pointer">'+
+          '<span>أؤكد أنني لم أطلب هذا المنتج من متجر آخر</span>'+
+        '</label>'+
         '<div style="display:flex;gap:10px">'+
           '<button type="button" data-ans="no" style="flex:1;padding:12px;border-radius:12px;border:1px solid #d0d5dd;background:#f9fafb;color:#344054;font-weight:700;font-size:15px;cursor:pointer">❌ لا</button>'+
-          '<button type="button" data-ans="yes" style="flex:1;padding:12px;border-radius:12px;border:0;background:#16a34a;color:#fff;font-weight:700;font-size:15px;cursor:pointer">✅ نعم</button>'+
+          '<button type="button" data-ans="yes" id="bazarConfirmYes" disabled style="flex:1;padding:12px;border-radius:12px;border:0;background:#16a34a;color:#fff;font-weight:700;font-size:15px;cursor:not-allowed;opacity:.45">✅ نعم</button>'+
         '</div>'+
       '</div>';
+    const yes=ov.querySelector("#bazarConfirmYes");
+    const chk=ov.querySelector("#bazarConfirmCheck");
+    chk.addEventListener("change",()=>{
+      yes.disabled=!chk.checked;
+      yes.style.opacity=chk.checked?"1":".45";
+      yes.style.cursor=chk.checked?"pointer":"not-allowed";
+    });
     const close=ans=>{
       document.removeEventListener("keydown",onKey);
       ov.remove();
@@ -2182,12 +2198,13 @@ function bazarConfirmOrderIntent(){
     ov.addEventListener("click",e=>{
       if(e.target===ov) return close(false);
       const b=e.target.closest("button[data-ans]");
-      if(b) close(b.dataset.ans==="yes");
+      if(!b) return;
+      if(b.dataset.ans==="yes"){ if(chk.checked) close(true); return; }
+      close(false);
     });
     document.addEventListener("keydown",onKey);
     document.body.appendChild(ov);
-    const yes=ov.querySelector('[data-ans="yes"]');
-    if(yes) yes.focus();
+    chk.focus();
   });
 }
 
