@@ -7,7 +7,7 @@
    - صور Cloudinary: من التخزين مباشرة ثم تحديث صامت (بحد أقصى 150 صورة).
    لا يلمس أبدًا: لوحة التحكم، الطلبات (POST)، Firestore، الـ Worker، أو أي طلب آخر.
    لا يخزّن أي استجابة تحمل Cache-Control: no-store. */
-const VERSION = 'bazar-v6'; // رُفع الرقم لتفريغ ملفات JS/CSS القديمة المخزّنة عند الزوار
+const VERSION = 'bazar-v7'; // رُفع الرقم لتفريغ ملفات JS/CSS القديمة المخزّنة عند الزوار
 const PAGES = VERSION + '-pages';
 const ASSETS = VERSION + '-assets';
 const IMAGES = VERSION + '-images';
@@ -139,6 +139,15 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin !== self.location.origin) return;
+  // لوحة التحكم: نجلب الصفحة الرئيسية من الشبكة دائمًا دون كاش المتصفح (GitHub Pages يضع max-age=600)
+  // فيظهر التصميم الجديد مباشرة عند الفتح، بدل نسخة قديمة تبقى 10 دقائق. لا نخزّنها في الـ Service Worker.
+  if (req.mode === 'navigate' && /^\/admin(\.html)?$/.test(url.pathname)) {
+    event.respondWith(
+      fetch(new Request(req.url, { cache: 'no-store', credentials: 'same-origin' }))
+        .catch(() => fetch(req))
+    );
+    return;
+  }
   if (SKIP.test(url.pathname)) return;
 
   if (req.mode === 'navigate') {
