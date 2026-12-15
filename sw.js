@@ -7,7 +7,7 @@
    - صور Cloudinary: من التخزين مباشرة ثم تحديث صامت (بحد أقصى 150 صورة).
    لا يلمس أبدًا: لوحة التحكم، الطلبات (POST)، Firestore، الـ Worker، أو أي طلب آخر.
    لا يخزّن أي استجابة تحمل Cache-Control: no-store. */
-const VERSION = 'bazar-v7'; // رُفع الرقم لتفريغ ملفات JS/CSS القديمة المخزّنة عند الزوار
+const VERSION = 'bazar-v8'; // رُفع الرقم لتفريغ ملفات JS/CSS القديمة المخزّنة عند الزوار
 const PAGES = VERSION + '-pages';
 const ASSETS = VERSION + '-assets';
 const IMAGES = VERSION + '-images';
@@ -156,6 +156,10 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (req.destination === 'script' || req.destination === 'style') {
+    if (url.searchParams.has('v')) {
+      event.respondWith(cacheFirst(req).catch(() => fetch(req)));
+      return;
+    }
     event.respondWith(codeNetworkFirst(req).catch(() => fetch(req)));
     return;
   }
