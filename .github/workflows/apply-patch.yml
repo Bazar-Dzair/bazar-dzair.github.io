@@ -8,16 +8,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Extract patch
-        run: unzip -o bazar-dzair-patch.zip
+        run: unzip -o "bazar-dzair-patch.zip"*
       - name: Apply patch
-        run: patch -p2 -N < bazar-dzair-patch.diff
+        run: |
+          patch -p2 -N < bazar-dzair-patch.diff || true
+          # أي رفض في غير sw.js يعني خطأ حقيقي
+          test -z "$(find . -name '*.rej' ! -name 'sw.js.rej')"
+          find . -name '*.rej' -delete
+          find . -name '*.orig' -delete
       - name: Verify sw.js
         run: grep -q "bazar-v8" sw.js && grep -q "cacheFirst" sw.js
       - name: Commit and push
         run: |
           git config user.name "patch-bot"
           git config user.email "patch-bot@users.noreply.github.com"
-          rm -f bazar-dzair-patch.zip bazar-dzair-patch.diff
+          rm -f bazar-dzair-patch.zip* bazar-dzair-patch.diff
           git add -A
           git commit -m "Apply patch: CSP, cache, CLS, perf fixes" || echo "Nothing to commit"
           git push
