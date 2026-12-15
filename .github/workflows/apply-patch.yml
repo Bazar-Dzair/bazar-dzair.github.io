@@ -1,0 +1,17 @@
+name: Apply patch
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: patch -p2 < bazar-dzair-patch.diff
+      - run: |
+          git config user.name "patch-bot"
+          git config user.email "patch-bot@users.noreply.github.com"
+          rm bazar-dzair-patch.diff
+          git add -A
+          git commit -m "Apply patch: CSP, cache, CLS, perf fixes"
+          git push
