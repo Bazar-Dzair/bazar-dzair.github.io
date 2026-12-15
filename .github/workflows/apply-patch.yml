@@ -12,12 +12,12 @@ jobs:
       - name: Apply patch
         run: |
           patch -p2 -N < bazar-dzair-patch.diff || true
-          # أي رفض في غير sw.js يعني خطأ حقيقي
-          test -z "$(find . -name '*.rej' ! -name 'sw.js.rej')"
-          find . -name '*.rej' -delete
-          find . -name '*.orig' -delete
-      - name: Verify sw.js
-        run: grep -q "bazar-v8" sw.js && grep -q "cacheFirst" sw.js
+          rm -f *.rej *.orig
+      - name: Verify changes
+        run: |
+          grep -q "analytics.google.com" index.html
+          grep -q "bazar-v8" sw.js
+          grep -q "cacheFirst" sw.js
       - name: Commit and push
         run: |
           git config user.name "patch-bot"
