@@ -7,11 +7,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: patch -p2 < bazar-dzair-patch.diff
-      - run: |
+      - name: Extract patch
+        run: unzip -o bazar-dzair-patch.zip
+      - name: Apply patch
+        run: patch -p2 -N < bazar-dzair-patch.diff
+      - name: Verify sw.js
+        run: grep -q "bazar-v8" sw.js && grep -q "cacheFirst" sw.js
+      - name: Commit and push
+        run: |
           git config user.name "patch-bot"
           git config user.email "patch-bot@users.noreply.github.com"
-          rm bazar-dzair-patch.diff
+          rm -f bazar-dzair-patch.zip bazar-dzair-patch.diff
           git add -A
-          git commit -m "Apply patch: CSP, cache, CLS, perf fixes"
+          git commit -m "Apply patch: CSP, cache, CLS, perf fixes" || echo "Nothing to commit"
           git push
