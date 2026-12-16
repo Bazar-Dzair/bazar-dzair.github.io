@@ -757,6 +757,7 @@ const addonsDefs=[
  {key:"tiktokPixel",icon:"♪",iconClass:"tiktok",name:"TikTok Pixel",desc:"تتبع وتحليل أداء الإعلانات عبر TikTok Pixel.",label:"Pixel ID",ph:"e.g. 123456789012345",pattern:/^[0-9]{10,25}$/},
  {key:"metaPixel",icon:"∞",iconClass:"meta",name:"Meta Pixel",desc:"ربط وتتبع أحداث متجرك عبر Meta Pixel.",label:"Pixel ID",ph:"e.g. 1234567890",pattern:/^[0-9]{8,20}$/},
  {key:"googleTagManager",icon:"◆",iconClass:"gtm",name:"Google Tag Manager",desc:"إدارة العلامات والتتبع بسهولة عبر Google Tag Manager.",label:"Container ID",ph:"GTM-XXXXXXX",pattern:/^GTM-[A-Z0-9]{4,}$/},
+ {key:"yandexMetrica",icon:"Я",iconClass:"yandex",name:"Yandex Metrica",desc:"تحليلات الزوار وخرائط النقر عبر Yandex Metrica.",label:"Counter ID",ph:"e.g. 12345678",pattern:/^[0-9]{5,12}$/},
  {key:"searchConsole",icon:"▣",iconClass:"search",name:"Google Search Console",desc:"راقب أداء متجرك في نتائج البحث وتحسين ظهوره.",label:"Verification Code",ph:"google-site-verification",pattern:/^\S+$/}
 ];
 const ADDON_FIELD_LABELS={"customerName":"الاسم","customerPhone":"الهاتف","wilaya":"الولاية","address":"العنوان","product":"المنتج","quantity":"الكمية","price":"السعر","shipping":"التوصيل","total":"الإجمالي","status":"الحالة","createdAt":"التاريخ","order":"رقم الطلب"};

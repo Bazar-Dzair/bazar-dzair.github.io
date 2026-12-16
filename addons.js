@@ -217,6 +217,18 @@
     }
   }
 
+  function initYandexMetrica(a) {
+    var ym = a.yandexMetrica || {};
+    if (!(ym.enabled === true)) return;
+    var id = (typeof ym.id === "string") ? ym.id.trim() : "";
+    if (!/^[0-9]{5,12}$/.test(id)) return;
+    if (document.getElementById("bazar_ym_base")) return;
+    inline("bazar_ym_base", [
+      "(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');",
+      "ym(" + id + ",'init',{clickmap:true,trackLinks:true,accurateTrackBounce:true});"
+    ].join(""));
+  }
+
   function install() {
     if (installing) return;
     installing = true;
@@ -226,6 +238,7 @@
     try { initGoogleTagManager(cfg); } catch (e) { console.warn("[baz] GTM:", e); }
     try { initMetaPixel(cfg); } catch (e) { console.warn("[baz] Meta Pixel:", e); }
     try { initTikTokPixel(cfg); } catch (e) { console.warn("[baz] TikTok Pixel:", e); }
+    try { initYandexMetrica(cfg); } catch (e) { console.warn("[baz] Yandex Metrica:", e); }
     try { initGoogleSearchConsole(cfg); } catch (e) { console.warn("[baz] Search Console:", e); }
     window.__bazarAddons = cfg;
     installEvents();
