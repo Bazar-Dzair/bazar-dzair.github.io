@@ -1,4 +1,4 @@
-name: Apply patch
+name: Add Yandex Metrica
 on: workflow_dispatch
 permissions:
   contents: write
@@ -7,22 +7,86 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract patch
-        run: unzip -o "bazar-dzair-patch.zip"*
-      - name: Apply patch
+      - name: Apply edits
         run: |
-          patch -p2 -N < bazar-dzair-patch.diff || true
-          rm -f *.rej *.orig
-      - name: Verify changes
+          cat > /tmp/apply_yandex.py <<'PYEOF'
+          import re, glob, sys
+
+          def edit(path, old, new, marker):
+              s = open(path, encoding="utf-8").read()
+              if marker in s:
+                  print("skip (already applied):", path)
+                  return
+              n = s.count(old)
+              if n != 1:
+                  sys.exit(f"ERROR {path}: anchor found {n} times")
+              s = s.replace(old, new)
+              open(path, "w", encoding="utf-8").write(s)
+              print("edited:", path)
+
+          # 1) Admin card (before searchConsole entry)
+          edit("admin-init.js",
+               ' {key:"searchConsole",icon:"▣"',
+               ' {key:"yandexMetrica",icon:"Я",iconClass:"yandex",name:"Yandex Metrica",desc:"تحليلات الزوار وخرائط النقر عبر Yandex Metrica.",label:"Counter ID",ph:"e.g. 12345678",pattern:/^[0-9]{5,12}$/},\n {key:"searchConsole",icon:"▣"',
+               "yandexMetrica")
+
+          # 2) Icon colour
+          edit("admin-style.css",
+               ".addon-icon.search{background:#edf3f8}",
+               ".addon-icon.search{background:#edf3f8}\n.addon-icon.yandex{background:#ffecec}",
+               ".addon-icon.yandex")
+
+          # 3) Storefront loader + call
+          LOADER = '''  function initYandexMetrica(a) {
+              var ym = a.yandexMetrica || {};
+              if (!(ym.enabled === true)) return;
+              var id = (typeof ym.id === "string") ? ym.id.trim() : "";
+              if (!/^[0-9]{5,12}$/.test(id)) return;
+              if (document.getElementById("bazar_ym_base")) return;
+              inline("bazar_ym_base", [
+                "(function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');",
+                "ym(" + id + ",'init',{clickmap:true,trackLinks:true,accurateTrackBounce:true});"
+              ].join(""));
+            }
+
+          '''
+          edit("addons.js",
+               "  function install() {\n    if (installing) return;",
+               LOADER + "  function install() {\n    if (installing) return;",
+               "function initYandexMetrica")
+          edit("addons.js",
+               '    try { initTikTokPixel(cfg); } catch (e) { console.warn("[baz] TikTok Pixel:", e); }\n',
+               '    try { initTikTokPixel(cfg); } catch (e) { console.warn("[baz] TikTok Pixel:", e); }\n    try { initYandexMetrica(cfg); } catch (e) { console.warn("[baz] Yandex Metrica:", e); }\n',
+               "initYandexMetrica(cfg)")
+
+          # 4) CSP: allow Yandex tag script and collect requests on every page
+          changed = 0
+          for f in glob.glob("**/*.html", recursive=True):
+              s = open(f, encoding="utf-8", errors="surrogateescape").read()
+              if "script-src" not in s or "https://analytics.tiktok.com" not in s or "mc.yandex.ru" in s:
+                  continue
+              def fix_script(m):
+                  seg = m.group(0)
+                  return seg.replace("https://analytics.tiktok.com", "https://analytics.tiktok.com https://mc.yandex.ru", 1)
+              def fix_conn(m):
+                  return m.group(0) + " https://mc.yandex.ru"
+              n = re.sub(r'script-src[^;"]*', fix_script, s)
+              n = re.sub(r'connect-src[^;"]*', fix_conn, n)
+              if n != s:
+                  open(f, "w", encoding="utf-8", errors="surrogateescape").write(n)
+                  changed += 1
+          print("CSP pages changed:", changed)
+          PYEOF
+          python3 /tmp/apply_yandex.py
+      - name: Verify
         run: |
-          grep -q "analytics.google.com" index.html
-          grep -q "bazar-v8" sw.js
-          grep -q "cacheFirst" sw.js
+          grep -q "yandexMetrica" admin-init.js
+          grep -q "initYandexMetrica(cfg)" addons.js
+          grep -q "mc.yandex.ru" index.html
       - name: Commit and push
         run: |
           git config user.name "patch-bot"
           git config user.email "patch-bot@users.noreply.github.com"
-          rm -f bazar-dzair-patch.zip* bazar-dzair-patch.diff
           git add -A
-          git commit -m "Apply patch: CSP, cache, CLS, perf fixes" || echo "Nothing to commit"
+          git commit -m "Add Yandex Metrica add-on" || echo "Nothing to commit"
           git push
