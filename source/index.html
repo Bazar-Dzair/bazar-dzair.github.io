@@ -8,7 +8,7 @@ html.home-pending #latestProductGrid .lp-card>*,html.home-pending #productGrid .
 html.home-pending #latestProductGrid .lp-card::after,html.home-pending #productGrid .product::after,html.home-pending #featuredProductGrid .product::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.7) 50%,transparent 70%);background-size:200% 100%;animation:hpShimmer 1.2s linear infinite}
 @keyframes hpShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){html.home-pending .lp-card::after,html.home-pending .product::after{animation:none}}
-</style><script>(function(){var d=document.documentElement,t;d.classList.add("home-pending");window.__homeReady=function(){clearTimeout(t);d.classList.remove("home-pending")};t=setTimeout(window.__homeReady,7000)})();</script><!--HOME_PENDING_END-->
+</style><script>(function(){var d=document.documentElement,t;d.classList.add("home-pending");window.__homeReady=function(){clearTimeout(t);d.classList.remove("home-pending")};t=setTimeout(window.__homeReady,2500)})();</script><!--HOME_PENDING_END-->
 <meta name="robots" content="noindex, nofollow">
 <meta name="google-site-verification" content="nBpuWTenFFLcOZNsMJDTMSoDyUSigItHwsubj3huHhg">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -110,7 +110,7 @@ window.BazarHomeGate=(function(){
     var plainHome=(location.pathname==="/"||location.pathname==="/index.html")&&!sp.get("q")&&!(sp.get("category")&&sp.get("category")!=="all");
     var isBot=/bot|crawl|spider|slurp|bingpreview|facebookexternalhit|whatsapp|telegram|twitterbot|linkedin|pinterest|embedly|preview/i.test(navigator.userAgent||"");
     if(plainHome&&!isBot){
-      timer=setTimeout(reveal,2800);
+      timer=setTimeout(reveal,1500);
       root.classList.add("home-gate");
       if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",watchHero);else watchHero();
     }
@@ -1500,7 +1500,13 @@ function catGoPage(n){
   catRender();
   document.getElementById("products")?.scrollIntoView({behavior:"smooth",block:"start"});
 }
+// تحسين INP: لا نُعيد التصفية والرسم عند كل ضغطة مفتاح، بل بعد توقف الكتابة 150ms.
+let catSearchTimer=0;
 function catSearch(){
+  clearTimeout(catSearchTimer);
+  catSearchTimer=setTimeout(catSearchNow,150);
+}
+function catSearchNow(){
   const input=document.getElementById("catSearchInput");
   catState.query=input?input.value.trim().toLowerCase():"";
   catState.page=1;
@@ -1884,7 +1890,9 @@ async function goToProduct(id){
   const fallbackUrl = new URL("/product.html?id=" + encodeURIComponent(slug) + (lang==="fr"?"&lang=fr":""), window.location.origin).href;
   let target = fallbackUrl;
   try{
-    const res = await fetch(prettyUrl, { method: "HEAD", cache: "no-store" });
+    const ac = new AbortController(); const tm = setTimeout(()=>ac.abort(), 1200); // لا ننتظر الشبكة أكثر من 1.2ث
+    const res = await fetch(prettyUrl, { method: "HEAD", cache: "no-store", signal: ac.signal });
+    clearTimeout(tm);
     if(res.ok) target = prettyUrl;
   }catch(_e){ /* أي خطأ شبكة: استعمل الرابط الديناميكي الآمن */ }
   window.location.href = target;
@@ -1903,13 +1911,18 @@ function buyDetail(){addCart(selected.id,dQty);closeModal("productOverlay");open
 function addCart(id,q=1){
  const p=products.find(x=>x.id===id);if(!p)return;const e=cart.find(x=>x.id===id);
  const maxQty=Number.isFinite(Number(p.stock))&&Number(p.stock)>0?Number(p.stock):Infinity;
- e?e.quantity=Math.min(maxQty,e.quantity+q):cart.push({...p,quantity:Math.min(maxQty,q)});updateCount();renderCart();toast(BazarI18n.t("toast_added_cart"));
- if(window.bazarTrackEvent)window.bazarTrackEvent("AddToCart",{id:p.id,content_name:p.name,price:p.price,qty:q,category:p.category});
+ e?e.quantity=Math.min(maxQty,e.quantity+q):cart.push({...p,quantity:Math.min(maxQty,q)});updateCount();
+ // تحسين INP: لا نبني DOM السلة إلا إن كانت مفتوحة (openCart يستدعي renderCart بنفسه)، ونؤجّل التتبع بعد الرسم.
+ const cov=document.getElementById("cartOverlay");if(cov&&cov.style.display==="block")renderCart();
+ toast(BazarI18n.t("toast_added_cart"));
+ setTimeout(()=>{if(window.bazarTrackEvent)window.bazarTrackEvent("AddToCart",{id:p.id,content_name:p.name,price:p.price,qty:q,category:p.category});},0);
 }
 function buyNow(id){
   goToProduct(id);
 }
-function updateCount(){const c=document.getElementById("cartCount");if(c)c.textContent=cart.reduce((s,x)=>s+x.quantity,0);saveCart()}
+// تحسين INP: الكتابة في localStorage تُؤجَّل بعد الرسم، وتُضمَن عند مغادرة الصفحة.
+function updateCount(){const c=document.getElementById("cartCount");if(c)c.textContent=cart.reduce((s,x)=>s+x.quantity,0);clearTimeout(window.__cartSaveT);window.__cartSaveT=setTimeout(saveCart,0)}
+window.addEventListener("pagehide",()=>{try{saveCart()}catch(_e){}});
 updateCount();
 if(new URLSearchParams(location.search).get("cart")==="1"){window.addEventListener("load",()=>{setTimeout(()=>{try{openCart();history.replaceState(null,"",location.pathname+location.hash)}catch(_e){}},400)});}
 function openCart(){renderCart();document.getElementById("cartOverlay").style.display="block";document.body.style.overflow="hidden";
@@ -2023,7 +2036,13 @@ function updateNavActive(){
   navUpdateSoon();
 })();
 
+// تحسين INP: عند النقر نُغلق القائمة فورًا (رسم سريع) ثم نُنفّذ التصفية وإعادة بناء الشبكة في مهمة لاحقة.
 function filterCategory(category,fromUrl=false){
+  if(fromUrl){filterCategoryNow(category,true);return;}
+  try{closeCategoryMenu();}catch(_e){}
+  setTimeout(()=>filterCategoryNow(category,false),0);
+}
+function filterCategoryNow(category,fromUrl=false){
   document.body.classList.remove("products-only");
   leaveSearchMode();
   const hs=document.getElementById("search"); if(hs) hs.value="";
