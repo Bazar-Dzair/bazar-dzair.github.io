@@ -2668,6 +2668,16 @@ window.publishToMarketplace=function(id){
   }
   window.bdMpOpen(data);
 };
+// بطاقتان مربعتان 1:1 لنفس المنتج، وكل صورة تفتح صفحته
+function bdFbSquareCards(p){
+  const list=[...(Array.isArray(p.images)?p.images:[]),p.image].filter(Boolean);
+  const pics=[list[0],list.find(x=>x!==list[0])||list[0]];
+  return pics.map(src=>{
+    let picture=new URL(src,location.href).href;
+    if(/^https:\/\/res\.cloudinary\.com\//i.test(picture)&&/\/upload\/v\d+\//.test(picture))picture=picture.replace("/upload/","/upload/c_pad,b_auto,w_1080,h_1080,f_jpg,q_auto/");
+    return {link:getProductStoreUrl(p),picture,name:"اطلبها الآن 🛒",description:"الدفع عند الاستلام"};
+  });
+}
 // ===== نشر المنتج على صفحة Facebook بعد المراجعة =====
 window.publishToFacebookPage=function(id){
   const p=products.find(x=>x.id===id);
@@ -2677,7 +2687,7 @@ window.publishToFacebookPage=function(id){
   if(!image){show("لا توجد صورة لهذا المنتج","err");return;}
   image=new URL(image,location.href).href;
   if(/^https:\/\/res\.cloudinary\.com\//i.test(image)&&/\/upload\/v\d+\//.test(image))image=image.replace("/upload/","/upload/f_jpg,q_auto,w_1600/");
-  const text=["👇 اضغط على الصورة للطلب، الدفع عند الاستلام",String(p.name||"").trim(),`🛒 للطلب: ${getProductStoreUrl(p)}`].filter(Boolean).join("\n\n");
+  const text=["👇 اضغط على الصورة للطلب، الدفع عند الاستلام",String(p.name||"").trim()].filter(Boolean).join("\n\n");
 
   document.getElementById("bdFbModal")?.remove();
   const modal=document.createElement("div");
@@ -2702,7 +2712,7 @@ window.publishToFacebookPage=function(id){
     try{
       const idToken=await user.getIdToken(true);
       sent=true;
-      const r=await fetch(BAZAR_WORKER_BASE+"/facebook-publish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,message:box.value,imageUrl:image})});
+      const r=await fetch(BAZAR_WORKER_BASE+"/facebook-publish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,message:box.value,items:bdFbSquareCards(p)})});
       const j=await r.json().catch(()=>({}));
       if(r.ok&&j.ok){status.textContent="✅ تم النشر على الصفحة";show("تم النشر على الصفحة ✅","ok");return;}
       if(j.uncertain){status.textContent="⚠️ لم يصل رد من Facebook. تحقق من الصفحة قبل إعادة المحاولة.";}
