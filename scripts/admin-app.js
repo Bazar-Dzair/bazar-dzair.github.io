@@ -2677,8 +2677,7 @@ window.publishToFacebookPage=function(id){
   if(!image){show("لا توجد صورة لهذا المنتج","err");return;}
   image=new URL(image,location.href).href;
   if(/^https:\/\/res\.cloudinary\.com\//i.test(image)&&/\/upload\/v\d+\//.test(image))image=image.replace("/upload/","/upload/f_jpg,q_auto,w_1600/");
-  const price=Number(p.price||0);
-  const text=["👇 اضغط على الصورة للطلب، الدفع عند الاستلام",String(p.name||"").trim(),price>0?`💰 السعر: ${price.toLocaleString("fr-FR")} دج`:"",`🛒 للطلب: ${getProductStoreUrl(p)}`].filter(Boolean).join("\n\n");
+  const text=["👇 اضغط على الصورة للطلب، الدفع عند الاستلام",String(p.name||"").trim(),`🛒 للطلب: ${getProductStoreUrl(p)}`].filter(Boolean).join("\n\n");
 
   document.getElementById("bdFbModal")?.remove();
   const modal=document.createElement("div");
@@ -2725,8 +2724,7 @@ window.publishFacebookCarousel=async function(){
     if(p.published===false||!picture){show("منتج غير متوفر أو بلا صورة: "+(p.name||""),"err");return;}
     picture=new URL(picture,location.href).href;
     if(/^https:\/\/res\.cloudinary\.com\//i.test(picture)&&/\/upload\/v\d+\//.test(picture))picture=picture.replace("/upload/","/upload/c_pad,b_white,w_1080,h_1080,f_jpg,q_auto/");
-    const price=Number(p.price||0);
-    items.push({link:getProductStoreUrl(p),picture,name:String(p.name||"").trim(),description:price>0?`${price.toLocaleString("fr-FR")} دج`:""});
+    items.push({link:getProductStoreUrl(p),picture,name:String(p.name||"").trim(),description:"الدفع عند الاستلام"});
   }
   const message=prompt(`نص منشور الكاروسيل (${items.length} منتجات):`,"🛒 اطلب الآن، الدفع عند الاستلام");
   if(!message||!message.trim())return;
