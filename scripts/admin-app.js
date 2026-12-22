@@ -2589,92 +2589,6 @@ window.copyProductLink=async function(id){
   }
 };
 
-// ===== النشر على صفحة Facebook عبر الـ Worker (POST /fb-publish) =====
-// توكن الصفحة يبقى داخل الـ Worker؛ هنا نرسل فقط توكن الأدمن ونص المنشور ورابط الصورة.
-const fbPublishing=new Set();
-function fbPostMessage(p,url){
-  const num=v=>Number(v).toLocaleString("fr-FR");
-  const price=Number(p.price||0),old=Number(p.oldPrice||0);
-  return [
-    "🛍️ "+String(p.name||"").trim(),
-    price>0?"💰 السعر: "+num(price)+" دج"+(old>price?" (بدلاً من "+num(old)+" دج)":""):"",
-    "🚚 التوصيل متوفر إلى 58 ولاية — الدفع عند الاستلام",
-    "🛒 للطلب: "+url
-  ].filter(Boolean).join("\n");
-}
-function fbImageUrl(p){
-  const raw=[...(Array.isArray(p.images)?p.images:[]),p.image].find(Boolean)||"";
-  // Cloudinary: نطلب JPG لأن Facebook لا يقبل كل الصيغ
-  return /^https:\/\/res\.cloudinary\.com\//i.test(raw)&&/\/upload\/v\d+\//.test(raw)?raw.replace("/upload/","/upload/f_jpg,q_auto,w_1600/"):raw;
-}
-window.publishToFacebookPage=async function(id){
-  const p=products.find(x=>x.id===id);
-  if(!p){show("تعذر العثور على المنتج","err");return;}
-  if(fbPublishing.has(id))return;
-  if(p.published===false){show("المنتج غير متوفر في المتجر، فعّله قبل النشر","err");return;}
-  const imageUrl=fbImageUrl(p);
-  if(!imageUrl){show("المنتج بلا صورة","err");return;}
-  const user=auth.currentUser;
-  if(!user){show("جلسة الدخول انتهت، سجّل الدخول من جديد","err");return;}
-  fbPublishing.add(id);
-  try{
-    const url=getProductStoreUrl(p);
-    const message=fbPostMessage(p,url);
-    // صفحة المنتج الثابتة تُولَّد بعد الإضافة بقليل: ننبّه قبل نشر رابط لا يعمل بعد
-    let pageMissing=false;
-    try{pageMissing=(await fetch(url,{method:"HEAD",cache:"no-store"})).status===404;}catch(e){}
-    const warnings=(p.fbPostId?"⚠️ سبق نشر هذا المنتج على الصفحة، وسيتكرر المنشور.\n":"")+(pageMissing?"⚠️ صفحة المنتج لم تُنشأ بعد، الرابط لا يعمل حالياً.\n":"");
-    if(!confirm(warnings+"نشر هذا المنشور على صفحة Facebook؟\n\n"+message))return;
-    show("⏳ جاري النشر على Facebook...","ok");
-    const idToken=await user.getIdToken();
-    const ctrl=new AbortController();
-    const timer=setTimeout(()=>ctrl.abort(),40000);
-    let r,j=null;
-    try{
-      r=await fetch(BAZAR_WORKER_BASE+"/fb-publish",{
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({idToken,message,imageUrl}),
-        signal:ctrl.signal
-      });
-      try{j=await r.json();}catch(e){}
-    }catch(e){
-      console.error("fb-publish",e);
-      alert("انقطع الاتصال أثناء النشر. تحقق من صفحة Facebook قبل إعادة المحاولة.");
-      return;
-    }finally{
-      clearTimeout(timer);
-    }
-    if(!r.ok||!j||j.ok!==true){
-      const byStatus={
-        401:"انتهت صلاحية الجلسة، سجّل الدخول من جديد",
-        403:"هذا الحساب غير مصرّح له بالنشر",
-        404:"نسخة الـ Worker المنشورة قديمة وليس فيها /fb-publish",
-        503:"FB_PAGE_ID أو FB_PAGE_TOKEN غير مضبوط في الـ Worker"
-      };
-      let msg=byStatus[r.status]||("فشل النشر: "+((j&&(j.detail||j.error))||r.status));
-      if(j&&j.code===190)msg="توكن صفحة Facebook منتهي أو غير صالح، أنشئ توكن جديداً";
-      if(j&&j.maybePublished)msg="لم يصل رد من Facebook. تحقق من الصفحة قبل إعادة المحاولة.";
-      alert(msg);
-      return;
-    }
-    p.fbPostId=j.postId;
-    try{
-      await updateDoc(doc(db,"products",id),{fbPostId:j.postId,fbPostedAt:serverTimestamp()});
-      show("تم النشر على صفحة Facebook ✅","ok");
-    }catch(e){
-      console.error("fb-publish save",e);
-      alert("تم النشر ✅ لكن تعذر تسجيل ذلك على المنتج، فلن يظهر تنبيه التكرار لاحقاً.");
-    }
-    render();
-  }catch(e){
-    console.error("fb-publish",e);
-    show("تعذر النشر: "+(e&&e.message||"خطأ غير معروف"),"err");
-  }finally{
-    fbPublishing.delete(id);
-  }
-};
-
 // تجهيز بيانات المنتج لإعلان Marketplace مع إبقاء النشر النهائي يدويًا داخل Facebook.
 const BD_MP_USERSCRIPT="// ==UserScript==\n// @name         Bazar Dzair - تعبئة Marketplace\n// @namespace    bazar-dzair\n// @version      4.1\n// @description  يملأ الفئة والحالة والعلامة والعنوان والسعر (0) والموقع والوصف في Marketplace. الباقي يدويًا.\n// @match        https://*.facebook.com/*\n// @match        https://bazar-dzair.github.io/*\n// @run-at       document-start\n// @grant        GM_getValue\n// @grant        GM_setValue\n// @grant        GM_deleteValue\n// @grant        unsafeWindow\n// @updateURL    https://bazar-dzair.github.io/bazar-marketplace-fill.user.js\n// @downloadURL  https://bazar-dzair.github.io/bazar-marketplace-fill.user.js\n// ==/UserScript==\n(function () {\n  \"use strict\";\n  var VER = \"4.1\", KEY = \"bdmp4_data\";\n\n  /* ===== القيم الثابتة (عدّلها هنا فقط عند الحاجة) ===== */\n  var CFG = {\n    category: \"أدوات\",\n    condition: \"جديد\",\n    price: \"0\",\n    location: \"باب الزوار\",\n    locationAliases: [\"باب الزوار\", \"باب زوار\", \"باب الزوّار\", \"bab ezzouar\", \"bab ezouar\", \"bab-ezzouar\"],\n    locationSearchAlt: \"Bab Ezzouar\",\n    brandFallback: \"Bazar Dzair\"\n  };\n\n  var W = (typeof unsafeWindow !== \"undefined\" && unsafeWindow) || window;\n\n  /* ===== تخزين البيانات: GM (مشترك بين كل النطاقات) + localStorage احتياطًا ===== */\n  var hasGM = typeof GM_getValue === \"function\" && typeof GM_setValue === \"function\";\n  function store(d) {\n    var s = JSON.stringify({ t: Date.now(), d: d });\n    if (hasGM) { try { GM_setValue(KEY, s); } catch (e) {} }\n    try { localStorage.setItem(KEY, s); } catch (e) {}\n  }\n  function wipe() {\n    if (hasGM && typeof GM_deleteValue === \"function\") { try { GM_deleteValue(KEY); } catch (e) {} }\n    try { localStorage.removeItem(KEY); } catch (e) {}\n  }\n  function read() {\n    var raw = null;\n    if (hasGM) { try { raw = GM_getValue(KEY, null); } catch (e) {} }\n    if (!raw) { try { raw = localStorage.getItem(KEY); } catch (e) {} }\n    if (!raw || typeof raw !== \"string\") return null;\n    try {\n      var o = JSON.parse(raw);\n      if (!o || !o.d || Date.now() - o.t > 15 * 60 * 1000) { wipe(); return null; }\n      return o;\n    } catch (e) { return null; }\n  }\n  // يقبل JSON مباشرة أو نصًا يبدأ بـ BDMP: (نسخ الحافظة من اللوحة)\n  function ingest(text) {\n    try {\n      var s = String(text || \"\").trim().replace(/^BDMP:/i, \"\");\n      if (!s) return false;\n      var o = JSON.parse(s);\n      if (!o || typeof o !== \"object\" || (!o.title && !o.description)) return false;\n      store(o);\n      return true;\n    } catch (e) { return false; }\n  }\n\n  /* ===== على لوحة التحكم: علامة التثبيت + استلام البيانات ===== */\n  if (location.hostname.indexOf(\"facebook.com\") === -1) {\n    var de = document.documentElement;\n    var lastRaw = \"\";\n    var mark = function () {\n      try { document.documentElement.setAttribute(\"data-bdmp\", VER); return true; } catch (e) { return false; }\n    };\n    if (!mark()) document.addEventListener(\"DOMContentLoaded\", mark);\n    // تستلم اللوحة البيانات بثلاث طرق متزامنة؛ الأولى تعمل فورًا قبل فتح فيسبوك\n    var take = function (raw) {\n      try {\n        if (typeof raw !== \"string\" || !raw || raw === lastRaw) return;\n        var o = JSON.parse(raw);\n        if (!o || typeof o !== \"object\") return;\n        lastRaw = raw;\n        store(o);\n        document.documentElement.setAttribute(\"data-bdmp-ack\", String(Date.now()));\n      } catch (e) {}\n    };\n    var pull = function () {\n      try { take(document.documentElement.getAttribute(\"data-bdmp-payload\")); } catch (e) {}\n    };\n    document.addEventListener(\"bdmp-data\", function (e) { try { take(e && e.detail); } catch (x) {} }, true);\n    window.addEventListener(\"message\", function (e) {\n      try {\n        if (e.origin !== location.origin || !e.data) return;\n        take(typeof e.data.bdmp3 === \"string\" ? e.data.bdmp3 : (typeof e.data.bdmp4 === \"string\" ? e.data.bdmp4 : \"\"));\n      } catch (x) {}\n    });\n    try { new MutationObserver(pull).observe(de, { attributes: true, attributeFilter: [\"data-bdmp-payload\"] }); } catch (e) {}\n    setInterval(pull, 500);\n    return;\n  }\n\n  /* ===== على Facebook: الاستلام الاحتياطي من رابط الصفحة ===== */\n  try {\n    var m = (location.hash + \"&\" + location.search).match(/bdmp[234]=([^&]+)/);\n    if (m) {\n      var json = decodeURIComponent(escape(atob(decodeURIComponent(m[1]))));\n      store(JSON.parse(json));\n      history.replaceState(null, \"\", location.pathname + (location.search || \"\").replace(/[?&]bdmp[234]=[^&]*/g, \"\"));\n    }\n  } catch (e) {}\n\n  /* ===== أدوات ===== */\n  function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }\n  function visible(e) {\n    if (!e || e.disabled) return false;\n    var r = e.getBoundingClientRect();\n    return r.width > 0 && r.height > 0;\n  }\n  function digits(s) { return String(s || \"\").replace(/[^\\d]/g, \"\"); }\n  // تطبيع النص (عربي/لاتيني) للمقارنة\n  function nz(s) {\n    return String(s || \"\").toLowerCase()\n      .replace(/[ً-ٰٟـ]/g, \"\")\n      .replace(/[أإآ]/g, \"ا\").replace(/ى/g, \"ي\")\n      .replace(/\\s+/g, \" \").trim();\n  }\n  function ev(name, extra) {\n    try {\n      var C = name === \"input\" && W.InputEvent ? W.InputEvent : W.Event;\n      return new C(name, extra);\n    } catch (e) { return new Event(name, { bubbles: true }); }\n  }\n  function fire(el, names) {\n    names.forEach(function (n) { el.dispatchEvent(ev(n, { bubbles: true })); });\n  }\n  // يضبط القيمة بالطريقة التي يلتقطها React\n  function setNative(el, v) {\n    var P = el.tagName === \"TEXTAREA\" ? W.HTMLTextAreaElement : el.tagName === \"SELECT\" ? W.HTMLSelectElement : W.HTMLInputElement;\n    var d = Object.getOwnPropertyDescriptor(P.prototype, \"value\");\n    try { el.focus({ preventScroll: true }); } catch (e) {}\n    if (d && d.set) d.set.call(el, v); else el.value = v;\n    fire(el, [\"input\", \"change\"]);\n  }\n  function tap(el) {\n    try {\n      [\"pointerdown\", \"mousedown\", \"pointerup\", \"mouseup\"].forEach(function (n) {\n        try { el.dispatchEvent(new W.MouseEvent(n, { bubbles: true, cancelable: true, view: W })); } catch (e) {}\n      });\n      el.click();\n    } catch (e) {}\n  }\n\n  // نص العنوان الظاهر للحقل (بدون خيارات القوائم)\n  function ownText(node) {\n    var c = node.cloneNode(true);\n    qa(\"select,option,textarea,script,style,input\", c).forEach(function (x) { x.remove(); });\n    return (c.textContent || \"\").replace(/\\s+/g, \" \").trim();\n  }\n  function labelOf(e) {\n    var t = (e.getAttribute(\"aria-label\") || \"\") + \" \" + (e.getAttribute(\"placeholder\") || \"\");\n    var lab = e.closest(\"label\");\n    if (lab) t += \" \" + ownText(lab);\n    if (e.id) { var f = document.querySelector('label[for=\"' + e.id + '\"]'); if (f) t += \" \" + ownText(f); }\n    var p = e.parentElement;\n    for (var i = 0; i < 4 && p; i++, p = p.parentElement) {\n      var tx = ownText(p);\n      if (tx && tx.length < 70) { t += \" \" + tx; break; }\n    }\n    return nz(t);\n  }\n  var RE = {\n    title: /ماذا تبيع|العنوان|\\btitle\\b|titre|what are you selling|quoi vendez/,\n    price: /السعر|\\bprice\\b|prix|\\(da\\)/,\n    brand: /العلامه التجاريه|العلامة التجارية|العلامه|\\bbrand\\b|marque/,\n    description: /الوصف|description/,\n    location: /الموقع|\\blocation\\b|emplacement|localisation/,\n    category: /الفئه|الفئة|\\bcategory\\b|categorie|catégorie/,\n    condition: /الحاله|الحالة|\\bcondition\\b|\\betat\\b|état/\n  };\n  function isTextInput(e) {\n    return e.tagName === \"TEXTAREA\" || (e.tagName === \"INPUT\" && [\"text\", \"number\", \"tel\", \"search\", \"\"].indexOf(e.type || \"\") !== -1);\n  }\n  // يجد الحقل النصي الذي عنوانه يطابق النوع (ويستثني ما استُخدم لأنواع أخرى)\n  function findText(kind, tag, allowReadonly) {\n    var list = qa(\"input,textarea\").filter(function (e) {\n      return visible(e) && isTextInput(e) && (allowReadonly || !e.readOnly) && (!tag || e.tagName === tag);\n    });\n    return list.filter(function (e) { return RE[kind].test(labelOf(e)); })[0] || null;\n  }\n  function findSelect(kind) {\n    return qa(\"select\").filter(function (e) { return visible(e) && RE[kind].test(labelOf(e)); })[0] || null;\n  }\n  // عنوان صارم للقوائم المخصصة: لا يصعد لعناصر الأب الكبيرة حتى لا نخلط بين الحقول\n  var EXCL = /التوفر|availab|disponib|الشحن|shipping|livraison|اخفاء|hide|التعليق|comment|الاصدقاء|friends/;\n  function strictLabel(e) {\n    var t = e.getAttribute(\"aria-label\") || \"\";\n    var ids = e.getAttribute(\"aria-labelledby\");\n    if (ids) ids.split(/\\s+/).forEach(function (i) { var n = document.getElementById(i); if (n) t += \" \" + ownText(n); });\n    var lab = e.closest(\"label\");\n    if (lab) t += \" \" + ownText(lab).slice(0, 60);\n    var p = e, hops = 0;\n    while (p && hops < 3) {\n      var sib = p.previousElementSibling;\n      if (sib) { var tx = ownText(sib); if (tx && tx.length < 40) { t += \" \" + tx; break; } }\n      p = p.parentElement; hops++;\n    }\n    return nz(t);\n  }\n  function findCombo(kind) {\n    return qa('[role=\"combobox\"],[aria-haspopup=\"listbox\"],[aria-haspopup=\"true\"]').filter(function (e) {\n      if (!visible(e) || e.tagName === \"INPUT\") return false;\n      var l = strictLabel(e);\n      return RE[kind].test(l) && !EXCL.test(l);\n    })[0] || null;\n  }\n  // هل توجد نافذة/قائمة منبثقة مفتوحة لا نملكها (مثل التوفّر أو إضافة صور)؟\n  function foreignDialog() {\n    return qa('[role=\"dialog\"],[role=\"listbox\"],[aria-modal=\"true\"]').some(function (d) {\n      return visible(d) && !(bar && bar.contains(d));\n    });\n  }\n  // نقرة محدودة: لا أكثر من مرتين لكل حقل، وليس أثناء وجود نافذة أخرى\n  function safeTap(key, el) {\n    st.tapN = st.tapN || {};\n    if ((st.tapN[key] || 0) >= 2) return false;\n    if (Date.now() - (st[\"tapT_\" + key] || 0) < 2500) return false;\n    if (foreignDialog()) return false;\n    st.tapN[key] = (st.tapN[key] || 0) + 1;\n    st[\"tapT_\" + key] = Date.now();\n    tap(el);\n    return true;\n  }\n\n  /* ===== مطابقة الخيارات ===== */\n  function isTarget(kind, text) {\n    var t = nz(text);\n    if (kind === \"category\") return t === \"ادوات\" || t === \"tools\" || t === \"outils\";\n    if (kind === \"condition\") return t === \"جديد\" || t === \"new\" || t === \"neuf\";\n    return false;\n  }\n  function hasLoc(text) {\n    var t = nz(text);\n    return CFG.locationAliases.some(function (a) { return t.indexOf(nz(a)) !== -1; });\n  }\n  function visibleOptions() {\n    return qa('[role=\"option\"],[role=\"listbox\"] li,[role=\"menuitem\"],[role=\"menuitemradio\"]').filter(visible);\n  }\n\n  /* ===== الواجهة ===== */\n  var bar = null, barMsg = null, hideT = null, dismissed = false;\n  function ui() {\n    if (bar && document.documentElement.contains(bar)) return bar;\n    bar = document.createElement(\"div\");\n    bar.id = \"bdmp-banner\";\n    bar.style.cssText = \"position:fixed;z-index:2147483647;top:8px;left:50%;transform:translateX(-50%);width:92%;max-width:420px;background:#182536;color:#fff;padding:10px 12px;opacity:.97;border-radius:14px;font:14px/1.6 sans-serif;direction:rtl;box-shadow:0 8px 28px rgba(0,0,0,.35);pointer-events:auto\";\n    barMsg = document.createElement(\"div\");\n    barMsg.style.cssText = \"padding-left:26px\";\n    var x = document.createElement(\"button\");\n    x.textContent = \"✕\";\n    x.setAttribute(\"aria-label\", \"إغلاق\");\n    x.style.cssText = \"position:absolute;left:8px;top:6px;background:none;border:0;color:#fff;font-size:16px;padding:4px 8px\";\n    x.onclick = function () { dismissed = true; bar.remove(); wipe(); };\n    bar.appendChild(x); bar.appendChild(barMsg);\n    (document.body || document.documentElement).appendChild(bar);\n    return bar;\n  }\n  function say(text, hideMs) {\n    if (dismissed) return;\n    clearTimeout(hideT); ui(); barMsg.textContent = text;\n    if (hideMs) hideT = setTimeout(function () { if (bar && bar.parentNode) bar.remove(); }, hideMs);\n  }\n  // صندوق اللصق اليدوي: يعمل حتى لو تعذّر نقل البيانات تلقائيًا (مثل فتح اللوحة من التطبيق)\n  var pasteWrap = null;\n  function showPaste() {\n    ui();\n    if (pasteWrap && pasteWrap.parentNode) return;\n    pasteWrap = document.createElement(\"div\");\n    pasteWrap.style.cssText = \"margin-top:8px\";\n    var ta = document.createElement(\"textarea\");\n    ta.setAttribute(\"placeholder\", \"الصق هنا بيانات المنتج (تُنسخ تلقائيًا عند الضغط على «نشر»)\");\n    ta.style.cssText = \"width:100%;box-sizing:border-box;height:56px;border-radius:8px;border:0;padding:6px;font:13px sans-serif;direction:ltr;color:#000;background:#fff\";\n    var go = document.createElement(\"button\");\n    go.textContent = \"📋 لصق من الحافظة وتعبئة\";\n    go.style.cssText = \"margin-top:6px;width:100%;padding:8px;border:0;border-radius:8px;background:#1877f2;color:#fff;font:bold 14px sans-serif\";\n    var done = function () {\n      if (ingest(ta.value)) {\n        if (pasteWrap && pasteWrap.parentNode) pasteWrap.remove();\n        if (st) { st.noDataShown = false; st.start = Date.now(); st.dataT = 0; }\n        say(\"تم استلام البيانات، جارٍ التعبئة…\");\n      } else if (ta.value.trim()) {\n        say(\"النص الملصوق غير صالح. ارجع للوحة التحكم واضغط «نشر» أو «نسخ للماركيت» ثم الصق مجددًا.\");\n      }\n    };\n    ta.addEventListener(\"input\", done);\n    ta.addEventListener(\"paste\", function () { setTimeout(done, 50); });\n    go.onclick = function () {\n      try {\n        navigator.clipboard.readText().then(function (t) { ta.value = t || \"\"; done(); }, function () { ta.focus(); });\n      } catch (e) { ta.focus(); }\n    };\n    pasteWrap.appendChild(ta); pasteWrap.appendChild(go);\n    bar.appendChild(pasteWrap);\n  }\n\n  /* ===== التعبئة ===== */\n  var LABELS = {\n    category: \"الفئة\", condition: \"الحالة\", brand: \"العلامة التجارية\", title: \"العنوان\",\n    price: \"السعر\", location: \"الموقع\", description: \"الوصف\"\n  };\n  var ORDER = [\"category\", \"condition\", \"brand\", \"title\", \"price\", \"location\", \"description\"];\n  var st = null; // حالة الزيارة الحالية لصفحة إنشاء الإعلان\n\n  function newState() {\n    return { start: Date.now(), done: {}, tries: {}, finished: false, noDataShown: false, dataT: 0, locTapAt: 0, locAltUsed: false, locTypedAt: 0 };\n  }\n\n  // حقول نصية بسيطة: عنوان/علامة/سعر/وصف\n  function fillText(kind, want) {\n    var el = findText(kind, kind === \"description\" ? \"TEXTAREA\" : null);\n    if (!el && kind === \"description\") {\n      // احتياط: أول textarea ظاهر\n      el = qa(\"textarea\").filter(function (e) { return visible(e) && !e.readOnly; })[0] || null;\n    }\n    if (!el) return;\n    var cur = kind === \"price\" ? digits(el.value) : el.value.replace(/\\s+/g, \" \").trim();\n    var w = kind === \"price\" ? digits(want) : String(want).replace(/\\s+/g, \" \").trim();\n    if (cur === w) { st.done[kind] = true; return; }\n    if ((st.tries[kind] = (st.tries[kind] || 0) + 1) > 6) { st.done[kind] = false; st.gaveUp = st.gaveUp || {}; st.gaveUp[kind] = true; return; }\n    setNative(el, String(want));\n  }\n\n  // قوائم (select أصلي أو قائمة مخصصة)\n  function fillChoice(kind) {\n    var sel = findSelect(kind);\n    if (sel) {\n      var opts = Array.prototype.slice.call(sel.options);\n      var cur = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;\n      if (cur && isTarget(kind, cur.textContent)) { st.done[kind] = true; return; }\n      var hit = opts.filter(function (o) { return isTarget(kind, o.textContent); })[0];\n      if (!hit) return; // الخيارات لم تُحمَّل بعد\n      if ((st.tries[kind] = (st.tries[kind] || 0) + 1) > 6) { st.gaveUp = st.gaveUp || {}; st.gaveUp[kind] = true; return; }\n      setNative(sel, hit.value);\n      return;\n    }\n    var combo = findCombo(kind);\n    if (combo) {\n      if (isTarget(kind, combo.textContent)) { st.done[kind] = true; return; }\n      var o = visibleOptions().filter(function (x) { return isTarget(kind, x.textContent); })[0];\n      if (o) {\n        if ((st.tries[kind] = (st.tries[kind] || 0) + 1) > 6) { st.gaveUp = st.gaveUp || {}; st.gaveUp[kind] = true; return; }\n        tap(o);\n        return;\n      }\n      safeTap(\"c_\" + kind, combo);\n      return;\n    }\n    // حقل نصي يشبه القائمة (للقراءة فقط)، الفئة/الحالة تُعرض كقيمة جاهزة\n    var ro = findText(kind, null, true);\n    if (ro && isTarget(kind, ro.value)) st.done[kind] = true;\n  }\n\n  // الموقع: حقل اقتراحات\n  function fillLocation() {\n    var el = findText(\"location\", null, true);\n    var combo = el ? null : findCombo(\"location\");\n    var ctl = el || combo;\n    if (!ctl) return;\n    var curTxt = el ? el.value : combo.textContent;\n    if (hasLoc(curTxt)) { st.done.location = true; return; }\n\n    // 1) اضغط على اقتراح مطابق إن ظهر\n    var o = visibleOptions().filter(function (x) { return hasLoc(x.textContent); })[0];\n    if (o) {\n      if ((st.tries.locClick = (st.tries.locClick || 0) + 1) > 6) { st.gaveUp = st.gaveUp || {}; st.gaveUp.location = true; return; }\n      tap(o);\n      return;\n    }\n    // 2) اكتب اسم المكان في حقل البحث\n    var box = null;\n    if (el && !el.readOnly) box = el;\n    else {\n      box = qa('[role=\"dialog\"] input,[role=\"search\"] input,input[type=\"search\"]').filter(function (x) {\n        return visible(x) && !x.readOnly && x !== el;\n      })[0] || null;\n      if (!box) safeTap(\"loc\", ctl);\n    }\n    if (!box) return;\n    var want = st.locAltUsed ? CFG.locationSearchAlt : CFG.location;\n    if (nz(box.value) !== nz(want)) {\n      if ((st.tries.locType = (st.tries.locType || 0) + 1) > 8) { st.gaveUp = st.gaveUp || {}; st.gaveUp.location = true; return; }\n      st.locTypedAt = Date.now();\n      setNative(box, want);\n    } else if (!st.locAltUsed && Date.now() - st.locTypedAt > 6000) {\n      st.locAltUsed = true; // لم تظهر اقتراحات بالعربية: جرّب الاسم اللاتيني مرة واحدة\n    }\n  }\n\n  function summarize(timeout) {\n    var ok = [], bad = [];\n    ORDER.forEach(function (k) { (st.done[k] ? ok : bad).push(LABELS[k]); });\n    if (!bad.length) {\n      say(\"تمت تعبئة: \" + ok.join(\"، \") + \" ✅ اختر الباقي يدويًا (الصور...) ثم انشر.\", 14000);\n    } else {\n      say(\"تمت تعبئة: \" + (ok.join(\"، \") || \"—\") + \". تعذّرت: \" + bad.join(\"، \") + \" — أكملها يدويًا.\", 20000);\n    }\n    st.finished = true;\n    wipe();\n  }\n\n  // أي لمسة حقيقية من المستخدم بعد بدء التعبئة توقف السكربت فورًا حتى لا يعرقل رفع الصور\n  var userTook = false;\n  [\"touchstart\", \"pointerdown\", \"keydown\"].forEach(function (n) {\n    document.addEventListener(n, function (e) {\n      if (e && e.isTrusted && st && st.dataT && Date.now() - st.dataT > 1500) userTook = true;\n    }, true);\n  });\n  var lastStamp = 0;\n\n  function tick() {\n    var onForm = /\\/marketplace\\/(create|selling|you)/.test(location.pathname);\n    if (!onForm) return;\n    var o = read();\n    // بيانات جديدة بعد انتهاء عملية سابقة = عملية جديدة\n    if (o && st && st.finished && o.t !== lastStamp) { st = null; userTook = false; }\n    if (!st) st = newState();\n    if (st.finished) return;\n    var age = Date.now() - st.start;\n    if (age > 100000) { st.finished = true; wipe(); return; }\n\n    if (!o) {\n      if (!st.noDataShown && age > 4000) {\n        st.noDataShown = true;\n        say(\"لم تصل بيانات المنتج تلقائيًا. الصقها هنا (تم نسخها عند الضغط على «نشر»)، أو ارجع للوحة التحكم واضغط «نشر» مجددًا.\");\n        showPaste();\n      }\n      return;\n    }\n    if (st.noDataShown) { st.noDataShown = false; if (pasteWrap && pasteWrap.parentNode) pasteWrap.remove(); say(\"تم استلام البيانات، جارٍ التعبئة…\"); }\n    var d = o.d;\n    if (!st.dataT) st.dataT = Date.now();\n    lastStamp = o.t;\n\n    if (userTook) { summarize(true); return; }\n\n    var since = Date.now() - st.dataT;\n    var brand = String(d.brand || \"\").trim() || CFG.brandFallback;\n    var jobs = {\n      category: function () { fillChoice(\"category\"); },\n      condition: function () { fillChoice(\"condition\"); },\n      brand: function () { fillText(\"brand\", brand); },\n      title: function () { fillText(\"title\", String(d.title || \"\")); },\n      price: function () { fillText(\"price\", digits(d.price) || CFG.price); },\n      location: function () { fillLocation(); },\n      description: function () { fillText(\"description\", String(d.description || \"\")); }\n    };\n    ORDER.forEach(function (k) {\n      if (st.done[k] || (st.gaveUp && st.gaveUp[k])) return;\n      try { jobs[k](); } catch (e) {}\n    });\n    // حقول قد لا توجد في هذه الصفحة: نتوقف عنها بعد 10 ثوانٍ، والموقع بعد 25\n    st.gaveUp = st.gaveUp || {};\n    if (since > 10000) [\"category\", \"condition\", \"brand\"].forEach(function (k) { if (!st.done[k]) st.gaveUp[k] = true; });\n    if (since > 25000 && !st.done.location) st.gaveUp.location = true;\n\n    var all = ORDER.every(function (k) { return st.done[k]; });\n    var settled = ORDER.every(function (k) { return st.done[k] || st.gaveUp[k]; });\n    if (all || settled || since > 40000) {\n      try { document.activeElement && document.activeElement.blur(); } catch (e) {}\n      summarize(!all);\n    }\n  }\n\n  setInterval(function () { try { tick(); } catch (e) {} }, 800);\n})();\n";
 const BD_MP_BOOKMARKLET='javascript:(async()=>{try{const t=await navigator.clipboard.readText();if(t.indexOf("BDMP:")!==0){alert("انسخ المنتج أولاً من لوحة التحكم (زر نسخ للماركيت)");return;}const d=JSON.parse(t.slice(5));const set=(el,v)=>{const pr=el.tagName==="TEXTAREA"?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(pr,"value").set.call(el,v);el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));};const find=(keys,tag)=>[...document.querySelectorAll(tag)].find(e=>{const l=((e.getAttribute("aria-label")||"")+" "+(e.closest("label")?e.closest("label").innerText:"")).toLowerCase();return keys.some(k=>l.includes(k));});const rows=[[["title","العنوان","titre"],"input",d.title],[["price","السعر","prix"],"input",d.price],[["description","الوصف"],"textarea",d.description]];let n=0;for(const r of rows){const e=find(r[0],r[1]);if(e){e.focus();set(e,r[2]);n++;}}alert(n===3?"تمت تعبئة الحقول ✅ أضف الصورة ثم انشر":"تمت تعبئة "+n+" من 3 حقول فقط، أكمل الباقي يدويًا");}catch(e){alert("تعذر التعبئة: "+e.message);}})();';
@@ -2753,6 +2667,53 @@ window.publishToMarketplace=function(id){
     return;
   }
   window.bdMpOpen(data);
+};
+// ===== نشر المنتج على صفحة Facebook بعد المراجعة =====
+window.publishToFacebookPage=function(id){
+  const p=products.find(x=>x.id===id);
+  if(!p){show("تعذر العثور على المنتج","err");return;}
+  if(p.published===false){show("المنتج غير متوفر في المتجر، فعّله أولاً","err");return;}
+  let image=(Array.isArray(p.images)&&p.images[0])||p.image||"";
+  if(!image){show("لا توجد صورة لهذا المنتج","err");return;}
+  image=new URL(image,location.href).href;
+  if(/^https:\/\/res\.cloudinary\.com\//i.test(image)&&/\/upload\/v\d+\//.test(image))image=image.replace("/upload/","/upload/f_jpg,q_auto,w_1600/");
+  const price=Number(p.price||0);
+  const text=[String(p.name||"").trim(),price>0?`💰 السعر: ${price.toLocaleString("fr-FR")} دج`:"",`🛒 للطلب: ${getProductStoreUrl(p)}`].filter(Boolean).join("\n\n");
+
+  document.getElementById("bdFbModal")?.remove();
+  const modal=document.createElement("div");
+  modal.id="bdFbModal";
+  modal.className="bd-marketplace-backdrop is-open";
+  modal.innerHTML=`<section class="bd-marketplace-dialog" role="dialog" aria-modal="true">
+    <h2>نشر على صفحة Facebook</h2>
+    <img alt="" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px">
+    <label>نص المنشور (راجعه قبل النشر)<textarea rows="8"></textarea></label>
+    <p data-status>${Number(p.stock||0)<=0?"⚠️ المخزون نفد.":""}</p>
+    <div class="bd-marketplace-actions"><button type="button" data-cancel>إغلاق</button><button type="button" class="primary" data-send>نشر على الصفحة</button></div>
+  </section>`;
+  modal.querySelector("img").src=image;
+  const box=modal.querySelector("textarea"),status=modal.querySelector("[data-status]"),send=modal.querySelector("[data-send]");
+  box.value=text;
+  modal.querySelector("[data-cancel]").onclick=()=>modal.remove();
+  send.onclick=async()=>{
+    const user=window.bazarAuth&&window.bazarAuth.currentUser;
+    if(!user){status.textContent="انتهت الجلسة، سجّل الدخول من جديد";return;}
+    send.disabled=true;status.textContent="⏳ جاري النشر...";
+    let sent=false;
+    try{
+      const idToken=await user.getIdToken(true);
+      sent=true;
+      const r=await fetch(BAZAR_WORKER_BASE+"/facebook-publish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,message:box.value,imageUrl:image})});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok&&j.ok){status.textContent="✅ تم النشر على الصفحة";show("تم النشر على الصفحة ✅","ok");return;}
+      if(j.uncertain){status.textContent="⚠️ لم يصل رد من Facebook. تحقق من الصفحة قبل إعادة المحاولة.";}
+      else status.textContent="❌ "+(j.detail||j.error||(r.status===404?"انشر نسخة الـ Worker الجديدة أولاً":"فشل النشر"));
+    }catch(e){
+      status.textContent=sent?"⚠️ انقطع الاتصال. تحقق من الصفحة قبل إعادة المحاولة.":"❌ تعذر تجديد جلسة الدخول";
+    }
+    send.disabled=false;
+  };
+  document.body.appendChild(modal);
 };
 window.prepareMarketplaceListing=function(id,openSetup){
   const p=products.find(x=>x.id===id);
@@ -2900,7 +2861,7 @@ window.render=()=>{
         </div></details>
         <div class="action-main">
           <button class="icon-action-btn mp-icon bd-btn" type="button" title="نشر في Marketplace" aria-label="نشر في Marketplace" onclick="window.publishToMarketplace('${esc(p.id)}')">📢</button>
-          <button class="icon-action-btn bd-btn" type="button" title="${p.fbPostId?"سبق نشره على صفحة Facebook":"نشر على صفحة Facebook"}" aria-label="نشر على صفحة Facebook" onclick="window.publishToFacebookPage('${esc(p.id)}')">${p.fbPostId?"✅":"📘"}</button>
+          <button class="icon-action-btn bd-btn" type="button" title="نشر على صفحة Facebook" aria-label="نشر على صفحة Facebook" onclick="window.publishToFacebookPage('${esc(p.id)}')">📘</button>
           <button class="icon-action-btn edit-icon bd-btn" type="button" title="تعديل" onclick="editProduct('${esc(p.id)}')">✏️</button>
           <button class="icon-action-btn delete-icon bd-btn" type="button" title="حذف" onclick="removeProduct('${esc(p.id)}')">🗑️</button>
         </div>
