@@ -2715,6 +2715,32 @@ window.publishToFacebookPage=function(id){
   };
   document.body.appendChild(modal);
 };
+// ===== منشور كاروسيل: كل صورة تفتح صفحة منتجها =====
+window.publishFacebookCarousel=async function(){
+  const list=[...selectedProducts].map(id=>products.find(x=>x.id===id)).filter(Boolean);
+  if(list.length<2||list.length>5){show("حدد من 2 إلى 5 منتجات","err");return;}
+  const items=[];
+  for(const p of list){
+    let picture=(Array.isArray(p.images)&&p.images[0])||p.image||"";
+    if(p.published===false||!picture){show("منتج غير متوفر أو بلا صورة: "+(p.name||""),"err");return;}
+    picture=new URL(picture,location.href).href;
+    if(/^https:\/\/res\.cloudinary\.com\//i.test(picture)&&/\/upload\/v\d+\//.test(picture))picture=picture.replace("/upload/","/upload/c_pad,b_white,w_1080,h_1080,f_jpg,q_auto/");
+    const price=Number(p.price||0);
+    items.push({link:getProductStoreUrl(p),picture,name:String(p.name||"").trim(),description:price>0?`${price.toLocaleString("fr-FR")} دج`:""});
+  }
+  const message=prompt(`نص منشور الكاروسيل (${items.length} منتجات):`,"🛒 اطلب الآن، الدفع عند الاستلام");
+  if(!message||!message.trim())return;
+  const user=window.bazarAuth&&window.bazarAuth.currentUser;
+  if(!user){show("انتهت الجلسة، سجّل الدخول من جديد","err");return;}
+  show("⏳ جاري النشر...","ok");
+  try{
+    const idToken=await user.getIdToken(true);
+    const r=await fetch(BAZAR_WORKER_BASE+"/facebook-publish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,message,items})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok&&j.ok){show("تم نشر الكاروسيل ✅","ok");return;}
+    alert("❌ "+(j.detail||j.error||"فشل النشر"));
+  }catch(e){alert("⚠️ انقطع الاتصال. تحقق من الصفحة قبل إعادة المحاولة.");}
+};
 window.prepareMarketplaceListing=function(id,openSetup){
   const p=products.find(x=>x.id===id);
   if(!p){show("تعذر العثور على المنتج","err");return;}
