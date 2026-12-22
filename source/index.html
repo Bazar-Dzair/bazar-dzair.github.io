@@ -2697,7 +2697,7 @@ async function bazarSendOrderToWorker(payload){
       signal:ctrl.signal
     });
     const body=await r.json().catch(()=>null);
-    if(r.ok&&body&&body.ok===true&&body.id)return{outcome:"saved",code:"",verifyKey:(body.verify&&body.verify.required===true&&body.verify.key)||""};
+    if(r.ok&&body&&body.ok===true&&body.id)return{outcome:"saved",code:""};
     const code=(body&&body.code)||String(r.status);
     if(code==="ip_blocked"||code==="phone_blocked")return{outcome:"blocked",code};
     if(r.status===400)return{outcome:"rejected",code};
@@ -2773,7 +2773,6 @@ try{
   const deviceId=bazarDeviceId();
   const failMsg=BazarI18n.t("toast_order_failed").replace(/\s*⚠️\s*$/,"");
   const items=cart.slice();
-  let verifyKey="";
   for(let i=0;i<items.length;i++){
    const item=items[i];
    const itemShipping=att.shippingCharged?0:s;
@@ -2815,7 +2814,6 @@ try{
     throw e;
    }
    // ✅ سُجّل هذا العنصر: نحفظ الحالة ونُزيله من السلة فورًا (فلا يُعاد إرساله إن فشل ما بعده)
-   if(wr.verifyKey)verifyKey=wr.verifyKey;
    att.shippingCharged=true;att.saved++;att.qty+=Number(item.quantity)||0;att.value+=total;att.names.push(item.name);
    const same=x=>item.firestoreId?x.firestoreId===item.firestoreId:x.id===item.id;
    cart=cart.filter(x=>!same(x));updateCount();
@@ -2826,8 +2824,6 @@ try{
   bazarCartAttemptClear();
   cart=[];updateCount();renderCart();closeModal("cartOverlay");
   redirected=true;
-  // 🔐 تحقق WhatsApp (اختياري): الطلبات محفوظة أصلًا؛ إن بعث الـ Worker كودًا نعرض نافذة إدخاله ثم نكمل لصفحة النجاح
-  if(verifyKey&&window.BazarOrderVerify){try{await BazarOrderVerify.run({key:verifyKey,phone:ph});}catch(_e){}}
   window.location.href="/success.html";
  }catch(err){
   console.error("order submit failed:",err);
@@ -2845,7 +2841,6 @@ function toast(t,ms){const x=document.getElementById("toast");x.textContent=t;x.
 // حدث FormStart: أول كتابة/اختيار فعلي في نموذج الطلب داخل السلة
 (function(){var done=false;function h(e){if(done)return;var t=e.target;if(!t||!/^(customerName|customerPhone|wilaya|address)$/.test(t.id))return;done=true;try{if(window.bazarTrackEvent)window.bazarTrackEvent("FormStart",{content_name:(typeof cart!=="undefined"&&cart.length)?cart.map(function(x){return x.name}).join(", "):""});}catch(_e){}}document.addEventListener("input",h);document.addEventListener("change",h);})();
 </script>
-<script src="/order-verify.js" defer></script>
 <script src="/contact-widget.js?v=b25d208f" defer></script>
 <script src="/pwa-install.js" defer></script>
 <script>(function(){var f=document.querySelector('.site-footer'),w=document.querySelector('.wa-float');if(!f||!w)return;function s(){w.style.bottom=(f.offsetHeight+16)+'px'}s();if(window.ResizeObserver)new ResizeObserver(s).observe(f);window.addEventListener('resize',s);window.addEventListener('load',s);setTimeout(s,400)})();</script></body>
