@@ -645,6 +645,19 @@ def static_desc_card(desc, lang='ar'):
     return ''.join(parts)
 
 
+# صورة المعاينة عند المشاركة (فيسبوك/واتساب): مقاس 1200x628 بلا قص + زر "اطلب الآن" مرسوم
+SOCIAL_TRANSFORM = ('c_pad,w_1200,h_500,b_white/c_pad,g_north,w_1200,h_628,b_white/'
+                    'l_text:Cairo_48_bold:%20%20%D8%A7%D8%B7%D9%84%D8%A8%20%D8%A7%D9%84%D8%A2%D9%86%20%20,co_white,b_rgb:ea580c,bo_12px_solid_rgb:ea580c/'
+                    'fl_layer_apply,g_south,y_14/f_jpg,q_auto')
+
+
+def social_image(url):
+    u=str(url or '')
+    if not u.startswith('https://res.cloudinary.com/'):
+        return u
+    return re.sub(r'/image/upload/(?:[^/]*/)*?(v\d+/)', lambda m: '/image/upload/'+SOCIAL_TRANSFORM+'/'+m.group(1), u, count=1)
+
+
 def inject_social_meta(out, title, description, image):
     """وسوم twitter:* و og:type في HTML الخام. قالب product.html يحمل قيمًا عامة (اسم المتجر + شعار) ويستبدلها JS
     لاحقًا؛ لكن زواحف المشاركة (فيسبوك، واتساب، تيك توك، تويتر) لا تنفّذ JS فكانت معاينة الرابط تُظهر الشعار ونصًا عامًا.
@@ -718,7 +731,7 @@ def inject_product_seo(template, name, desc, url, price, img, images=None, avail
         f'<meta id="ogTitle" property="og:title" content="{html.escape(name,quote=True)}">'
         f'<meta id="ogDescription" property="og:description" content="{html.escape(d155,quote=True)}">'
         f'<meta id="ogUrl" property="og:url" content="{html.escape(url,quote=True)}">'
-        f'<meta id="ogImage" property="og:image" content="{html.escape(img,quote=True)}">'
+        f'<meta id="ogImage" property="og:image" content="{html.escape(social_image(img),quote=True)}">'
         f'<meta id="ogPriceAmount" property="product:price:amount" content="{price_number(price)}">'
         f'<meta id="ogPriceCurrency" property="product:price:currency" content="DZD">'
         f'<script type="application/ld+json" id="bazar_product_jsonld">{ld_dumps(ld)}</script>'
@@ -762,7 +775,7 @@ def inject_product_seo(template, name, desc, url, price, img, images=None, avail
     # وإلا سيفشل الاستبدال بصمت ولن تُحقن صفحات SEO الثابتة بالمحتوى الحقيقي للمنتج.
     out=out.replace('<div class="loading" data-i18n="product_loading">⏳ جاري تحميل المنتج...</div>',static_body,1)
     out=out.replace('<div id="descCard" class="desc-card"></div>',static_desc_card(desc,'ar'),1)
-    out=inject_social_meta(out,name,d155,img)
+    out=inject_social_meta(out,name,d155,social_image(img))
     return out
 
 
@@ -868,7 +881,7 @@ def inject_product_seo_fr(template, name_fr, desc_fr, url_fr, price, img, images
         f'<meta id="ogTitle" property="og:title" content="{html.escape(name_fr,quote=True)}">'
         f'<meta id="ogDescription" property="og:description" content="{html.escape(d155,quote=True)}">'
         f'<meta id="ogUrl" property="og:url" content="{html.escape(url_fr,quote=True)}">'
-        f'<meta id="ogImage" property="og:image" content="{html.escape(img,quote=True)}">'
+        f'<meta id="ogImage" property="og:image" content="{html.escape(social_image(img),quote=True)}">'
         f'<meta id="ogPriceAmount" property="product:price:amount" content="{price_number(price)}">'
         f'<meta id="ogPriceCurrency" property="product:price:currency" content="DZD">'
         f'<script type="application/ld+json" id="bazar_product_jsonld">{ld_dumps(ld)}</script>'
@@ -897,7 +910,7 @@ def inject_product_seo_fr(template, name_fr, desc_fr, url_fr, price, img, images
     static_body=static_product_html_fr(name_fr, desc_fr, price, images or [img], available, badge=badge, old_price=old_price)
     out=out.replace('<div class="loading" data-i18n="product_loading">⏳ جاري تحميل المنتج...</div>',static_body,1)
     out=out.replace('<div id="descCard" class="desc-card"></div>',static_desc_card(desc_fr,'fr'),1)
-    out=inject_social_meta(out,name_fr,d155,img)
+    out=inject_social_meta(out,name_fr,d155,social_image(img))
     return out
 
 
