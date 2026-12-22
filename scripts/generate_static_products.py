@@ -645,10 +645,8 @@ def static_desc_card(desc, lang='ar'):
     return ''.join(parts)
 
 
-# صورة المعاينة عند المشاركة (فيسبوك/واتساب): مقاس 1200x628 بلا قص + زر "اطلب الآن" مرسوم
-SOCIAL_TRANSFORM = ('c_pad,w_1200,h_500,b_white/c_pad,g_north,w_1200,h_628,b_white/'
-                    'l_text:Cairo_48_bold:%20%20%D8%A7%D8%B7%D9%84%D8%A8%20%D8%A7%D9%84%D8%A2%D9%86%20%20,co_white,b_rgb:ea580c,bo_12px_solid_rgb:ea580c/'
-                    'fl_layer_apply,g_south,y_14/f_jpg,q_auto')
+# صورة المعاينة عند المشاركة (فيسبوك/واتساب): مقاس 1200x628، المنتج بكامل الارتفاع بلا قص
+SOCIAL_TRANSFORM = 'c_pad,w_1200,h_628,b_auto/f_jpg,q_auto'
 
 
 def social_image(url):
