@@ -2675,7 +2675,7 @@ function bdFbSquareCards(p){
   return pics.map(src=>{
     let picture=new URL(src,location.href).href;
     if(/^https:\/\/res\.cloudinary\.com\//i.test(picture)&&/\/upload\/v\d+\//.test(picture))picture=picture.replace("/upload/","/upload/c_pad,b_auto,w_1080,h_1080,f_jpg,q_auto/");
-    return {link:getProductStoreUrl(p),picture,name:String(p.name||"").trim(),description:"الدفع عند الاستلام"};
+    return {link:getProductStoreUrl(p),picture,name:"اطلبها الآن 🛒",description:"الدفع عند الاستلام"};
   });
 }
 // ===== نشر المنتج على صفحة Facebook بعد المراجعة =====
