@@ -285,7 +285,7 @@
 <button class="util-btn" onclick="migrateProductSlugs()" type="button">🔗 إصلاح روابط المنتجات (slug)</button>
 </div>
 <div id="migrateStatus" style="margin:6px 0 0;font-size:13px"></div>
-<div class="bulk-toolbar" id="productsBulk"><div class="bulk-left"><label class="select-all-label"><input id="selectAllProducts" onchange="window.toggleAllProducts(this.checked)" type="checkbox"/> تحديد كل منتجات الصفحة</label><span class="page-info" id="productsSelectedCount">0 محدد</span></div><button class="bulk-delete" disabled="" id="bulkDeleteProducts" onclick="bulkDeleteProducts()" type="button">🗑 حذف المحدد</button></div>
+<div class="bulk-toolbar" id="productsBulk"><div class="bulk-left"><label class="select-all-label"><input id="selectAllProducts" onchange="window.toggleAllProducts(this.checked)" type="checkbox"/> تحديد كل منتجات الصفحة</label><span class="page-info" id="productsSelectedCount">0 محدد</span></div><button class="bd-btn" onclick="publishFacebookCarousel()" type="button" style="background:#1877f2;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:bold">📢 كاروسيل فيسبوك</button><button class="bulk-delete" disabled="" id="bulkDeleteProducts" onclick="bulkDeleteProducts()" type="button">🗑 حذف المحدد</button></div>
 <div class="products" id="list"><div class="empty-card">⏳ جاري تحميل المنتجات...</div></div>
 <div class="pagination" id="productsPagination"></div>
 </div>
@@ -505,7 +505,7 @@
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
 <script src="admin-init.js?v=d5f6b6d8"></script>
-<script src="admin-app.js?v=a69b5b0e" type="module"></script>
+<script src="admin-app.js?v=carousel1" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
