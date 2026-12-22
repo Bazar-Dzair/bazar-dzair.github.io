@@ -2678,7 +2678,7 @@ window.publishToFacebookPage=function(id){
   image=new URL(image,location.href).href;
   if(/^https:\/\/res\.cloudinary\.com\//i.test(image)&&/\/upload\/v\d+\//.test(image))image=image.replace("/upload/","/upload/f_jpg,q_auto,w_1600/");
   const price=Number(p.price||0);
-  const text=[String(p.name||"").trim(),price>0?`💰 السعر: ${price.toLocaleString("fr-FR")} دج`:"",`🛒 للطلب: ${getProductStoreUrl(p)}`].filter(Boolean).join("\n\n");
+  const text=["👇 اضغط على الصورة للطلب، الدفع عند الاستلام",String(p.name||"").trim(),price>0?`💰 السعر: ${price.toLocaleString("fr-FR")} دج`:"",`🛒 للطلب: ${getProductStoreUrl(p)}`].filter(Boolean).join("\n\n");
 
   document.getElementById("bdFbModal")?.remove();
   const modal=document.createElement("div");
