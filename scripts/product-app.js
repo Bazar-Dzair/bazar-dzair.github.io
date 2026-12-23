@@ -1324,6 +1324,7 @@ const carrierNames=chosen.codes.map(c=>carrierLabels[c]||c).join(" + ")+(chosen.
 const orderPayload={
   customerName: n,
   customerPhone: ph,
+  customerPhone2: window.bazarPhone2(),
   wilaya: wn,
   address: a,
   product: product.name,
@@ -2413,3 +2414,19 @@ function bazarCollectIdentity(){
     startCamera();
   });
 }
+
+/* رقم هاتف ثانٍ (اختياري) */
+(function(){
+  function norm(v){return String(v||"").replace(/[٠-٩]/g,function(d){return d.charCodeAt(0)-1632;}).replace(/[\s.\-()]/g,"").replace(/^(\+|00)213/,"0");}
+  function ok(v){return /^0[5-7][0-9]{8}$/.test(v);}
+  window.bazarPhone2=function(){var el=document.getElementById("customerPhone2"),v=norm(el&&el.value);return ok(v)&&v!==norm((document.getElementById("customerPhone")||{}).value)?v:"";};
+  function add(){
+    var first=document.getElementById("customerPhone");if(!first||document.getElementById("customerPhone2"))return;
+    var el=document.createElement("input");el.className="field";el.id="customerPhone2";el.type="tel";el.inputMode="tel";el.placeholder="رقم هاتف ثانٍ (اختياري) / 2e numéro (facultatif)";
+    var hint=document.createElement("small");hint.style.cssText="display:none;color:#d93025";hint.textContent="الرقم الثاني غير صحيح ولن يُرسل / 2e numéro invalide";
+    el.addEventListener("input",function(){var v=norm(el.value);hint.style.display=v.length>=10&&!ok(v)?"block":"none";});
+    el.addEventListener("blur",function(){hint.style.display=el.value&&!ok(norm(el.value))?"block":"none";});
+    var box=first.closest(".field-wrap")||first;box.after(el,hint);
+  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",add);else add();
+})();

@@ -509,7 +509,7 @@ window.restoreDefaultCategories=async function(){
     show(added?`تمت إضافة ${added} فئة ✅`:"كل الفئات الافتراضية موجودة أصلًا","ok");
   }catch(e){console.error(e);alert("تعذرت استعادة الفئات: "+(e.message||"خطأ غير معروف"))}
 };
-async function loadCategories(){const box=document.getElementById("categoriesList");try{let snap=await getDocs(collection(db,"categories"));snap=await consolidateDuplicateCategories(snap);categories=normalizeCategoryList(snap.docs.map(d=>({key:d.id,...(d.data()||{})})));renderCategories()}catch(e){console.error("categories load",e);categories=[];if(box)box.innerHTML='<div class="empty-card">❌ تعذر تحميل التصنيفات. تحقق من اتصال Firebase والصلاحيات.</div>'}}
+async function loadCategories(){const box=document.getElementById("categoriesList");try{let snap=await getDocs(collection(db,"categories"));snap=await consolidateDuplicateCategories(snap);categories=normalizeCategoryList(snap.docs.map(d=>({key:d.id,...(d.data()||{})})));renderCategories();window.render()}catch(e){console.error("categories load",e);categories=[];if(box)box.innerHTML='<div class="empty-card">❌ تعذر تحميل التصنيفات. تحقق من اتصال Firebase والصلاحيات.</div>'}}
 window.openCategoryForm=()=>{document.getElementById("categoryForm")?.classList.remove("hidden");document.getElementById("categoryId").value="";document.getElementById("categoryName").value="";document.getElementById("categoryNameFr").value="";document.getElementById("categoryKey").value="";document.getElementById("categoryIcon").value="🛍️";document.getElementById("categoryDescription").value="";document.getElementById("categoryDescriptionFr").value="";document.getElementById("categoryName").focus()};
 window.closeCategoryForm=()=>document.getElementById("categoryForm")?.classList.add("hidden");
 window.editCategory=key=>{const c=categories.find(x=>String(x.key)===String(key));if(!c)return;document.getElementById("categoryForm")?.classList.remove("hidden");document.getElementById("categoryId").value=c.key;document.getElementById("categoryName").value=c.name||"";document.getElementById("categoryNameFr").value=c.name_fr||"";document.getElementById("categoryKey").value=c.key||"";document.getElementById("categoryIcon").value=c.icon||categoryIconFor(c.name);document.getElementById("categoryDescription").value=c.description||"";document.getElementById("categoryDescriptionFr").value=c.description_fr||"";document.getElementById("categoryName").focus()};
@@ -782,7 +782,7 @@ function getFilteredOrders(){
       if(s!==orderStatusFilter) return false;
     }
     if(!q) return true;
-    const hay=[orderDisplayId(o),o.id,o.customerName,o.name,o.customerPhone,o.phone,o.product].map(v=>String(v||"").toLowerCase()).join(" ");
+    const hay=[orderDisplayId(o),o.id,o.customerName,o.name,o.customerPhone,o.customerPhone2,o.phone,o.product].map(v=>String(v||"").toLowerCase()).join(" ");
     return hay.includes(q);
   });
 }
@@ -969,7 +969,7 @@ function renderAbandonedDetail(o){
     <div class="order-detail-row"><span>المجموع الكلي</span><span style="color:var(--green)">${Number(o.total)>0?money(o.total):"—"}</span></div>
     <div class="act-bar">
       ${phone?`<a class="act-btn act-call" href="tel:${esc(phone)}"><i>📞</i><span>اتصال</span></a>`:""}
-      ${wa?`<a class="act-btn act-wa" href="${esc(wa)}" target="_blank" rel="noopener"><i>💬</i><span>واتساب</span></a>`:""}
+      ${wa?`<a class="act-btn act-wa" href="${esc(wa)}" target="_blank" rel="noopener"><i>💬</i><span>واتساب</span></a>`:""}${wa?`<a class="act-btn" style="text-decoration:none" href="${esc(bazarSmsUrl(wa))}"><i>✉️</i><span>SMS</span></a>`:""}
       <button class="act-btn ${done?"act-info":"act-ok"}" type="button" onclick="window.abandonedAct('${done?"reopen":"done"}','${id}')"><i>${done?"↩":"✔"}</i><span>${done?"إعادة فتح":"تم التواصل"}</span></button>
       ${phone?`<button class="act-btn act-block" type="button" onclick="window.blockOrderPhoneAndIp('${id}')"><i>🚫</i><span>حظر الرقم</span></button>`:""}
       <button class="act-btn act-del" type="button" onclick="window.abandonedAct('delete','${id}')"><i>🗑</i><span>حذف</span></button>
@@ -1024,7 +1024,7 @@ function renderOrderDetail(o){
       if(o.reviewUsed===true) return `<div class="order-detail-row"><span>تقييم الزبون</span><b style="color:#16a34a">تم إرسال التقييم ✅</b></div>`;
       if(!o.reviewToken) return `<div class="order-detail-row"><span>تقييم الزبون</span><button class="edit-cat" type="button" onclick="window.setOrderStatus('${esc(o.id)}','مكتملة')">⭐ توليد رابط التقييم</button></div>`;
       const wa=bazarReviewWaUrl(o);
-      return `<div class="order-detail-row"><span>رابط التقييم</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="edit-cat" type="button" onclick="window.copyReviewLink('${esc(o.id)}')">📋 نسخ الرابط</button>${wa?`<a class="edit-cat" style="text-decoration:none" href="${esc(wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:""}</span></div>`;
+      return `<div class="order-detail-row"><span>رابط التقييم</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="edit-cat" type="button" onclick="window.copyReviewLink('${esc(o.id)}')">📋 نسخ الرابط</button>${wa?`<a class="edit-cat" style="text-decoration:none" href="${esc(wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:""}${wa?`<a class="edit-cat" style="text-decoration:none" href="${esc(bazarSmsUrl(wa))}">✉️ SMS</a>`:""}</span></div>`;
     })()}
     <div class="order-detail-row"><span>طريقة الدفع</span><span>الدفع عند الاستلام</span></div>
     <div class="order-detail-row"><span>المجموع الكلي</span><span style="color:var(--green)">${money(o.total)}</span></div>
@@ -1034,8 +1034,8 @@ function renderOrderDetail(o){
       w=/^0[5-7]\d{8}$/.test(w)?"https://wa.me/213"+w.slice(1)+"?text="+encodeURIComponent((o.customerName?"مرحبًا "+o.customerName+"،\n":"")+"معك Bazar Dzair 👋 بخصوص طلبك ("+String(o.product||"").slice(0,80)+")."):"";
       const oid=esc(o.id);
       return `<div class="act-bar">
-        ${ph?`<a class="act-btn act-call" href="tel:${esc(ph)}"><i>📞</i><span>اتصال</span></a>`:""}
-        ${w?`<a class="act-btn act-wa" href="${esc(w)}" target="_blank" rel="noopener"><i>💬</i><span>واتساب</span></a>`:""}
+        ${ph?`<a class="act-btn act-call" href="tel:${esc(ph)}"><i>📞</i><span>اتصال</span></a>`:""}${o.customerPhone2?`<a class="act-btn act-call" href="tel:${esc(o.customerPhone2)}"><i>📞</i><span>رقم 2</span></a>`:""}
+        ${w?`<a class="act-btn act-wa" href="${esc(w)}" target="_blank" rel="noopener"><i>💬</i><span>واتساب</span></a>`:""}${w?`<a class="act-btn" style="text-decoration:none" href="${esc(bazarSmsUrl(w))}"><i>✉️</i><span>SMS</span></a>`:""}
         <button class="act-btn act-block" type="button" onclick="window.blockOrderPhoneAndIp('${oid}')"><i>🚫</i><span>حظر الرقم${o.ip?" + IP":""}</span></button>
         <button class="act-btn act-del" type="button" onclick="deleteOrder('${oid}')"><i>🗑</i><span>حذف</span></button>
       </div>`;
@@ -1043,7 +1043,7 @@ function renderOrderDetail(o){
   `;
   if(custBox) custBox.innerHTML=`
     <div class="order-detail-row"><span>الاسم الكامل</span><span>${esc(o.customerName||o.name||"غير متوفر")}</span></div>
-    <div class="order-detail-row"><span>رقم الهاتف</span><span dir="ltr">${esc(o.customerPhone||o.phone||"غير متوفر")}</span></div>
+    <div class="order-detail-row"><span>رقم الهاتف</span><span dir="ltr">${esc(o.customerPhone||o.phone||"غير متوفر")}</span></div>${o.customerPhone2?`<div class="order-detail-row"><span>رقم ثانٍ</span><a dir="ltr" href="tel:${esc(o.customerPhone2)}">📞 ${esc(o.customerPhone2)}</a></div>`:""}
     ${o.wilaya?`<div class="order-detail-row"><span>الولاية</span><span>${esc(o.wilaya)}</span></div>`:""}
     ${o.address?`<div class="order-detail-row"><span>العنوان</span><span>${esc(o.address)}</span></div>`:""}
     ${ipRows}
@@ -1081,6 +1081,7 @@ function bazarReviewLink(o){
   if(!o||!o.reviewToken||!o.productId) return "";
   return location.origin+"/product.html?id="+encodeURIComponent(o.productId)+"&review="+encodeURIComponent(o.reviewToken);
 }
+function bazarSmsUrl(wa){const m=String(wa).match(/wa\.me\/(\d+)\?text=(.*)$/);return m?"sms:+"+m[1]+"?body="+m[2]:"";}
 function bazarReviewWaUrl(o){
   const link=bazarReviewLink(o); if(!link) return "";
   let ph=String(o.customerPhone||o.phone||"").replace(/\D/g,"");
@@ -1422,11 +1423,23 @@ function updateBulkUi(type){
   const btn=document.getElementById(isProducts?"bulkDeleteProducts":"bulkDeleteOrders"); if(btn)btn.disabled=set.size===0;
 }
 function normalizeSearch(v){return String(v||"").toLowerCase().replace(/\u0153/g,"oe").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim();}
+let categoryFilter="";
+window.setCategoryFilter=function(key){ categoryFilter=key; productsPage=1; render(); };
+function updateCategoryFilter(){
+  const el=document.getElementById("productsCategoryFilter");if(!el)return;
+  const count={};products.forEach(p=>{const k=String(p.category||"");count[k]=(count[k]||0)+1;});
+  const items=[{key:"",label:`🗂️ كل التصنيفات (${products.length})`},...categories.map(c=>({key:String(c.key),label:`${c.icon} ${c.name} (${count[c.key]||0})`}))];
+  const html=items.map(o=>{const x=document.createElement("option");x.value=o.key;x.textContent=o.label;return x.outerHTML;}).join("");
+  if(el.dataset.html!==html){el.innerHTML=html;el.dataset.html=html;}
+  if(categoryFilter&&categories.length&&!categories.some(c=>String(c.key)===categoryFilter))categoryFilter="";
+  el.value=categoryFilter;
+}
 function getFilteredProducts(){
   const words=normalizeSearch(searchInput?.value).split(" ").filter(Boolean);
   return products.filter(p=>{
     const hay=normalizeSearch([p.name,p.name_fr,p.sku,p.category,p.description,p.description_fr,p.id].join(" "));
     if(!words.every(w=>hay.includes(w)))return false;
+    if(categoryFilter && String(p.category||"")!==categoryFilter)return false;
     if(lowStockFilter && Number(p.stock||0)>5)return false;
     if(availFilter==="available" && !isProductAvailable(p))return false;
     if(availFilter==="unavailable" && isProductAvailable(p))return false;
@@ -2898,6 +2911,7 @@ window.prepareMarketplaceListing=function(id,openSetup){
 window.render=()=>{
   if(!listBox||!searchInput)return;
   updateAvailCounts();
+  updateCategoryFilter();
   const filtered=getFilteredProducts();
   const totalPages=Math.max(1,Math.ceil(filtered.length/ITEMS_PER_PAGE));
   if(productsPage>totalPages)productsPage=totalPages;
