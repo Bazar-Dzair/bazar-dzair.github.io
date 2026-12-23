@@ -121,7 +121,7 @@
 <header class="topbar"><div class="topbar-inner">
 <div class="top-left">
 <button class="icon-btn brand-btn" onclick="showView('dashboard')" title="الرئيسية">B</button>
-<button class="icon-btn bell-btn" onclick="showView('orders')" title="الطلبات"><svg aria-hidden="true" class="i" viewbox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"></path><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"></path></svg><span class="bell-badge hidden" id="bellBadge">0</span></button>
+<button class="icon-btn bell-btn" type="button" onclick="window.toggleBellPanel(event)" title="الطلبات"><svg aria-hidden="true" class="i" viewbox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"></path><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"></path></svg><span class="bell-badge hidden" id="bellBadge">0</span></button>
 <button aria-label="الإعدادات" class="icon-btn" onclick="showView('settings')" title="الإعدادات"><svg aria-hidden="true" class="i" viewbox="0 0 24 24"><path d="M21 4h-7"></path><path d="M10 4H3"></path><path d="M21 12h-9"></path><path d="M8 12H3"></path><path d="M21 20h-5"></path><path d="M12 20H3"></path><path d="M14 2v4"></path><path d="M8 10v4"></path><path d="M16 18v4"></path></svg></button>
 </div>
 <div class="brand-center">Bazar <b>Dzair</b></div>
@@ -505,7 +505,7 @@
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
 <script src="admin-init.js?v=d5f6b6d8"></script>
-<script src="admin-app.js?v=0a8186ff" type="module"></script>
+<script src="admin-app.js?v=bell1" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>
