@@ -275,6 +275,7 @@
 <input id="search" oninput="productsPage=1;render()" placeholder="🔎 بحث في المنتجات..."/>
 <button class="funnel-btn" id="lowStockFilterBtn" onclick="window.toggleLowStockFilter()" title="عرض المنتجات منخفضة المخزون فقط" type="button">🔽</button>
 </div>
+<select id="productsCategoryFilter" onchange="window.setCategoryFilter(this.value)" aria-label="تصفية حسب التصنيف" style="width:100%;margin:0 0 10px;padding:12px 14px;border:1px solid #e1e6ee;border-radius:12px;background:#fff;color:#182536;font:inherit;font-weight:700"><option value="">🗂️ كل التصنيفات</option></select>
 <div class="avail-filter" id="availFilterBar">
 <button type="button" class="active" data-avail="all" onclick="window.setAvailFilter('all')">📦 الكل <b id="availCountAll">0</b></button>
 <button type="button" data-avail="available" onclick="window.setAvailFilter('available')">✅ منتجات متوفرة <b id="availCountYes">0</b></button>
@@ -505,7 +506,7 @@
 </div>
 <script src="admin-config.js?v=1eedbd91"></script>
 <script src="admin-init.js?v=d5f6b6d8"></script>
-<script src="admin-app.js?v=9c9873e8" type="module"></script>
+<script src="admin-app.js?v=20261223b" type="module"></script>
 <script defer="" src="admin-pwa.js?v=6cdfaa26"></script>
 </body>
 </html>

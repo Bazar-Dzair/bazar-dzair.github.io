@@ -509,7 +509,7 @@ window.restoreDefaultCategories=async function(){
     show(added?`تمت إضافة ${added} فئة ✅`:"كل الفئات الافتراضية موجودة أصلًا","ok");
   }catch(e){console.error(e);alert("تعذرت استعادة الفئات: "+(e.message||"خطأ غير معروف"))}
 };
-async function loadCategories(){const box=document.getElementById("categoriesList");try{let snap=await getDocs(collection(db,"categories"));snap=await consolidateDuplicateCategories(snap);categories=normalizeCategoryList(snap.docs.map(d=>({key:d.id,...(d.data()||{})})));renderCategories()}catch(e){console.error("categories load",e);categories=[];if(box)box.innerHTML='<div class="empty-card">❌ تعذر تحميل التصنيفات. تحقق من اتصال Firebase والصلاحيات.</div>'}}
+async function loadCategories(){const box=document.getElementById("categoriesList");try{let snap=await getDocs(collection(db,"categories"));snap=await consolidateDuplicateCategories(snap);categories=normalizeCategoryList(snap.docs.map(d=>({key:d.id,...(d.data()||{})})));renderCategories();window.render()}catch(e){console.error("categories load",e);categories=[];if(box)box.innerHTML='<div class="empty-card">❌ تعذر تحميل التصنيفات. تحقق من اتصال Firebase والصلاحيات.</div>'}}
 window.openCategoryForm=()=>{document.getElementById("categoryForm")?.classList.remove("hidden");document.getElementById("categoryId").value="";document.getElementById("categoryName").value="";document.getElementById("categoryNameFr").value="";document.getElementById("categoryKey").value="";document.getElementById("categoryIcon").value="🛍️";document.getElementById("categoryDescription").value="";document.getElementById("categoryDescriptionFr").value="";document.getElementById("categoryName").focus()};
 window.closeCategoryForm=()=>document.getElementById("categoryForm")?.classList.add("hidden");
 window.editCategory=key=>{const c=categories.find(x=>String(x.key)===String(key));if(!c)return;document.getElementById("categoryForm")?.classList.remove("hidden");document.getElementById("categoryId").value=c.key;document.getElementById("categoryName").value=c.name||"";document.getElementById("categoryNameFr").value=c.name_fr||"";document.getElementById("categoryKey").value=c.key||"";document.getElementById("categoryIcon").value=c.icon||categoryIconFor(c.name);document.getElementById("categoryDescription").value=c.description||"";document.getElementById("categoryDescriptionFr").value=c.description_fr||"";document.getElementById("categoryName").focus()};
@@ -1422,11 +1422,23 @@ function updateBulkUi(type){
   const btn=document.getElementById(isProducts?"bulkDeleteProducts":"bulkDeleteOrders"); if(btn)btn.disabled=set.size===0;
 }
 function normalizeSearch(v){return String(v||"").toLowerCase().replace(/\u0153/g,"oe").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim();}
+let categoryFilter="";
+window.setCategoryFilter=function(key){ categoryFilter=key; productsPage=1; render(); };
+function updateCategoryFilter(){
+  const el=document.getElementById("productsCategoryFilter");if(!el)return;
+  const count={};products.forEach(p=>{const k=String(p.category||"");count[k]=(count[k]||0)+1;});
+  const items=[{key:"",label:`🗂️ كل التصنيفات (${products.length})`},...categories.map(c=>({key:String(c.key),label:`${c.icon} ${c.name} (${count[c.key]||0})`}))];
+  const html=items.map(o=>{const x=document.createElement("option");x.value=o.key;x.textContent=o.label;return x.outerHTML;}).join("");
+  if(el.dataset.html!==html){el.innerHTML=html;el.dataset.html=html;}
+  if(categoryFilter&&categories.length&&!categories.some(c=>String(c.key)===categoryFilter))categoryFilter="";
+  el.value=categoryFilter;
+}
 function getFilteredProducts(){
   const words=normalizeSearch(searchInput?.value).split(" ").filter(Boolean);
   return products.filter(p=>{
     const hay=normalizeSearch([p.name,p.name_fr,p.sku,p.category,p.description,p.description_fr,p.id].join(" "));
     if(!words.every(w=>hay.includes(w)))return false;
+    if(categoryFilter && String(p.category||"")!==categoryFilter)return false;
     if(lowStockFilter && Number(p.stock||0)>5)return false;
     if(availFilter==="available" && !isProductAvailable(p))return false;
     if(availFilter==="unavailable" && isProductAvailable(p))return false;
@@ -2898,6 +2910,7 @@ window.prepareMarketplaceListing=function(id,openSetup){
 window.render=()=>{
   if(!listBox||!searchInput)return;
   updateAvailCounts();
+  updateCategoryFilter();
   const filtered=getFilteredProducts();
   const totalPages=Math.max(1,Math.ceil(filtered.length/ITEMS_PER_PAGE));
   if(productsPage>totalPages)productsPage=totalPages;
