@@ -782,7 +782,7 @@ function getFilteredOrders(){
       if(s!==orderStatusFilter) return false;
     }
     if(!q) return true;
-    const hay=[orderDisplayId(o),o.id,o.customerName,o.name,o.customerPhone,o.phone,o.product].map(v=>String(v||"").toLowerCase()).join(" ");
+    const hay=[orderDisplayId(o),o.id,o.customerName,o.name,o.customerPhone,o.customerPhone2,o.phone,o.product].map(v=>String(v||"").toLowerCase()).join(" ");
     return hay.includes(q);
   });
 }
@@ -969,7 +969,7 @@ function renderAbandonedDetail(o){
     <div class="order-detail-row"><span>المجموع الكلي</span><span style="color:var(--green)">${Number(o.total)>0?money(o.total):"—"}</span></div>
     <div class="act-bar">
       ${phone?`<a class="act-btn act-call" href="tel:${esc(phone)}"><i>📞</i><span>اتصال</span></a>`:""}
-      ${wa?`<a class="act-btn act-wa" href="${esc(wa)}" target="_blank" rel="noopener"><i>💬</i><span>واتساب</span></a>`:""}
+      ${wa?`<a class="act-btn act-wa" href="${esc(wa)}" target="_blank" rel="noopener"><i>💬</i><span>واتساب</span></a>`:""}${wa?`<a class="act-btn" style="text-decoration:none" href="${esc(bazarSmsUrl(wa))}"><i>✉️</i><span>SMS</span></a>`:""}
       <button class="act-btn ${done?"act-info":"act-ok"}" type="button" onclick="window.abandonedAct('${done?"reopen":"done"}','${id}')"><i>${done?"↩":"✔"}</i><span>${done?"إعادة فتح":"تم التواصل"}</span></button>
       ${phone?`<button class="act-btn act-block" type="button" onclick="window.blockOrderPhoneAndIp('${id}')"><i>🚫</i><span>حظر الرقم</span></button>`:""}
       <button class="act-btn act-del" type="button" onclick="window.abandonedAct('delete','${id}')"><i>🗑</i><span>حذف</span></button>
@@ -1024,7 +1024,7 @@ function renderOrderDetail(o){
       if(o.reviewUsed===true) return `<div class="order-detail-row"><span>تقييم الزبون</span><b style="color:#16a34a">تم إرسال التقييم ✅</b></div>`;
       if(!o.reviewToken) return `<div class="order-detail-row"><span>تقييم الزبون</span><button class="edit-cat" type="button" onclick="window.setOrderStatus('${esc(o.id)}','مكتملة')">⭐ توليد رابط التقييم</button></div>`;
       const wa=bazarReviewWaUrl(o);
-      return `<div class="order-detail-row"><span>رابط التقييم</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="edit-cat" type="button" onclick="window.copyReviewLink('${esc(o.id)}')">📋 نسخ الرابط</button>${wa?`<a class="edit-cat" style="text-decoration:none" href="${esc(wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:""}</span></div>`;
+      return `<div class="order-detail-row"><span>رابط التقييم</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button class="edit-cat" type="button" onclick="window.copyReviewLink('${esc(o.id)}')">📋 نسخ الرابط</button>${wa?`<a class="edit-cat" style="text-decoration:none" href="${esc(wa)}" target="_blank" rel="noopener">💬 واتساب</a>`:""}${wa?`<a class="edit-cat" style="text-decoration:none" href="${esc(bazarSmsUrl(wa))}">✉️ SMS</a>`:""}</span></div>`;
     })()}
     <div class="order-detail-row"><span>طريقة الدفع</span><span>الدفع عند الاستلام</span></div>
     <div class="order-detail-row"><span>المجموع الكلي</span><span style="color:var(--green)">${money(o.total)}</span></div>
@@ -1034,8 +1034,8 @@ function renderOrderDetail(o){
       w=/^0[5-7]\d{8}$/.test(w)?"https://wa.me/213"+w.slice(1)+"?text="+encodeURIComponent((o.customerName?"مرحبًا "+o.customerName+"،\n":"")+"معك Bazar Dzair 👋 بخصوص طلبك ("+String(o.product||"").slice(0,80)+")."):"";
       const oid=esc(o.id);
       return `<div class="act-bar">
-        ${ph?`<a class="act-btn act-call" href="tel:${esc(ph)}"><i>📞</i><span>اتصال</span></a>`:""}
-        ${w?`<a class="act-btn act-wa" href="${esc(w)}" target="_blank" rel="noopener"><i>💬</i><span>واتساب</span></a>`:""}
+        ${ph?`<a class="act-btn act-call" href="tel:${esc(ph)}"><i>📞</i><span>اتصال</span></a>`:""}${o.customerPhone2?`<a class="act-btn act-call" href="tel:${esc(o.customerPhone2)}"><i>📞</i><span>رقم 2</span></a>`:""}
+        ${w?`<a class="act-btn act-wa" href="${esc(w)}" target="_blank" rel="noopener"><i>💬</i><span>واتساب</span></a>`:""}${w?`<a class="act-btn" style="text-decoration:none" href="${esc(bazarSmsUrl(w))}"><i>✉️</i><span>SMS</span></a>`:""}
         <button class="act-btn act-block" type="button" onclick="window.blockOrderPhoneAndIp('${oid}')"><i>🚫</i><span>حظر الرقم${o.ip?" + IP":""}</span></button>
         <button class="act-btn act-del" type="button" onclick="deleteOrder('${oid}')"><i>🗑</i><span>حذف</span></button>
       </div>`;
@@ -1043,7 +1043,7 @@ function renderOrderDetail(o){
   `;
   if(custBox) custBox.innerHTML=`
     <div class="order-detail-row"><span>الاسم الكامل</span><span>${esc(o.customerName||o.name||"غير متوفر")}</span></div>
-    <div class="order-detail-row"><span>رقم الهاتف</span><span dir="ltr">${esc(o.customerPhone||o.phone||"غير متوفر")}</span></div>
+    <div class="order-detail-row"><span>رقم الهاتف</span><span dir="ltr">${esc(o.customerPhone||o.phone||"غير متوفر")}</span></div>${o.customerPhone2?`<div class="order-detail-row"><span>رقم ثانٍ</span><a dir="ltr" href="tel:${esc(o.customerPhone2)}">📞 ${esc(o.customerPhone2)}</a></div>`:""}
     ${o.wilaya?`<div class="order-detail-row"><span>الولاية</span><span>${esc(o.wilaya)}</span></div>`:""}
     ${o.address?`<div class="order-detail-row"><span>العنوان</span><span>${esc(o.address)}</span></div>`:""}
     ${ipRows}
@@ -1081,6 +1081,7 @@ function bazarReviewLink(o){
   if(!o||!o.reviewToken||!o.productId) return "";
   return location.origin+"/product.html?id="+encodeURIComponent(o.productId)+"&review="+encodeURIComponent(o.reviewToken);
 }
+function bazarSmsUrl(wa){const m=String(wa).match(/wa\.me\/(\d+)\?text=(.*)$/);return m?"sms:+"+m[1]+"?body="+m[2]:"";}
 function bazarReviewWaUrl(o){
   const link=bazarReviewLink(o); if(!link) return "";
   let ph=String(o.customerPhone||o.phone||"").replace(/\D/g,"");
