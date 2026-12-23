@@ -1421,11 +1421,12 @@ function updateBulkUi(type){
   const countBox=document.getElementById(isProducts?"productsSelectedCount":"ordersSelectedCount"); if(countBox)countBox.textContent=`${set.size} محدد`;
   const btn=document.getElementById(isProducts?"bulkDeleteProducts":"bulkDeleteOrders"); if(btn)btn.disabled=set.size===0;
 }
+function normalizeSearch(v){return String(v||"").toLowerCase().replace(/\u0153/g,"oe").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim();}
 function getFilteredProducts(){
-  const q=String(searchInput?.value||"").trim().toLowerCase();
+  const words=normalizeSearch(searchInput?.value).split(" ").filter(Boolean);
   return products.filter(p=>{
-    const hay=[p.name,p.category,p.description,p.id].map(v=>String(v||"").toLowerCase()).join(" ");
-    if(q && !hay.includes(q))return false;
+    const hay=normalizeSearch([p.name,p.name_fr,p.sku,p.category,p.description,p.description_fr,p.id].join(" "));
+    if(!words.every(w=>hay.includes(w)))return false;
     if(lowStockFilter && Number(p.stock||0)>5)return false;
     if(availFilter==="available" && !isProductAvailable(p))return false;
     if(availFilter==="unavailable" && isProductAvailable(p))return false;
