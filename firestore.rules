@@ -154,7 +154,10 @@ service cloud.firestore {
         (!('lang' in d) || (d.lang is string && d.lang.size() <= 5));
     }
     match /messages/{id} {
-      allow create: if isValidContactMessage(request.resource.data);
+      // المعرّف يجب أن يكون معرّفًا تلقائيًا من Firestore (20 حرفًا/رقمًا) كالذي يولّده addDoc،
+      // حتى لا يختار الزائر معرّفًا فيه رموز تُستغل داخل لوحة التحكم.
+      allow create: if id.matches('^[A-Za-z0-9]{20}$')
+                    && isValidContactMessage(request.resource.data);
       allow read, update, delete: if isAdmin();
     }
 

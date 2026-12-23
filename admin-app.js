@@ -1195,7 +1195,7 @@ function renderMessages(){
   }
   const start=(messagesPage-1)*ITEMS_PER_PAGE, pageRows=rows.slice(start,start+ITEMS_PER_PAGE);
   box.innerHTML='<div class="reviews-list">'+pageRows.map(m=>{
-    const isNew=m.status!=="read", id=esc(m.id);
+    const isNew=m.status!=="read", id=escJs(m.id);
     return `<div class="review-row">
       <div class="review-row-top">
         <div class="review-row-who">
