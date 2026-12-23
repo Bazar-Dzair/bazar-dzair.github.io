@@ -325,12 +325,50 @@ function updateStats(){
     if(el)el.textContent=Number(value).toLocaleString("ar-DZ");
   });
 }
+// ===== جرس الإشعارات: يعدّ الطلبيات الجديدة التي لم تُفتح بعد =====
+let bellOrders=[];
+const isUnseenOrder=o=>!o.seen&&String(o.status||"جديد").trim()==="جديد";
+function refreshBell(){
+  const n=(Array.isArray(window.adminOrders)?window.adminOrders:bellOrders).filter(isUnseenOrder).length;
+  const badge=document.getElementById("bellBadge");
+  if(badge){badge.textContent=n>99?"99+":n;badge.classList.toggle("hidden",n<=0);}
+}
+function markOrderSeen(o){
+  if(!o||o.__abandoned||o.seen)return;
+  o.seen=true; refreshBell();
+  updateDoc(doc(db,"orders",o.id),{seen:true}).catch(e=>console.warn("mark seen",e));
+}
+function drawBellPanel(panel){
+  const list=(window.adminOrders||[]).filter(isUnseenOrder);
+  const item="display:block;width:100%;text-align:right;border:0;border-bottom:1px solid #eee;background:#fff;color:#16202e;padding:12px 14px;font:inherit;cursor:pointer";
+  panel.innerHTML='<div style="padding:12px 14px;font-weight:800;border-bottom:1px solid #eee">🔔 طلبيات جديدة ('+list.length+')</div>'+
+    (list.length?list.map(o=>`<button type="button" data-id="${esc(o.id)}" style="${item}"><b>${esc(o.customerName||o.name||"زبون")}</b> — ${money(o.total)}<br><small style="color:#6b7280">${esc(String(o.product||"").slice(0,60))}<br>${orderListDate(o)} ${orderListTime(o)}</small></button>`).join("")
+      :'<div style="padding:18px;text-align:center;color:#6b7280">لا توجد طلبيات جديدة ✅</div>')+
+    `<button type="button" data-all style="${item};text-align:center;font-weight:800;color:#ea580c">عرض كل الطلبات</button>`;
+}
+window.toggleBellPanel=async function(ev){
+  ev?.stopPropagation();
+  const old=document.getElementById("bellPanel"); if(old){old.remove();return;}
+  const panel=document.createElement("div");
+  panel.id="bellPanel"; panel.dir="rtl";
+  panel.style.cssText="position:fixed;top:70px;left:10px;right:10px;max-width:420px;margin:auto;max-height:70vh;overflow:auto;background:#fff;color:#16202e;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.25);z-index:9999";
+  panel.innerHTML='<div style="padding:18px;text-align:center">⏳ جاري التحميل...</div>';
+  panel.addEventListener("click",e=>{
+    e.stopPropagation();
+    const row=e.target.closest("[data-id]");
+    if(row){panel.remove();window.openOrderDetail(row.dataset.id);return;}
+    if(e.target.closest("[data-all]")){panel.remove();showView("orders",document.querySelector('.nav-item[onclick*="orders"]'));}
+  });
+  document.body.appendChild(panel);
+  try{await window.bazarLoadOrders(true);}catch(e){console.error(e);}
+  drawBellPanel(panel); refreshBell();
+};
+document.addEventListener("click",()=>document.getElementById("bellPanel")?.remove());
+
 function updateOrderStats(count){
   const el=document.getElementById("statOrders");
   if(el)el.textContent=Number(count||0).toLocaleString("ar-DZ");
-  const n=Number(count||0);
-  const badge=document.getElementById("bellBadge");
-  if(badge){badge.textContent=n>99?"99+":n;badge.classList.toggle("hidden",n<=0);}
+  refreshBell();
 }
 
 let dashboardStatsLoaded=false;
@@ -339,6 +377,7 @@ window.bazarLoadDashboardStats=async function(force=false){
   try{
     const snap=window.adminOrders?{docs:window.adminOrders.map(o=>({data:()=>o}))}:await getDocs(collection(db,"orders"));
     const orders=snap.docs.map(d=>d.data());
+    bellOrders=orders;
     updateOrderStats(orders.length);
     const phones=new Set(orders.map(o=>String(o.phone||o.customerPhone||o.tel||"").trim()).filter(Boolean));
     const custEl=document.getElementById("statCustomers");
@@ -720,6 +759,7 @@ window.bazarLoadOrders=async function(force=false){
       ascByDate.forEach((o,i)=>{o.orderSeq=i+1;});
       window.adminOrders.sort((a,b)=>{const ta=a.createdAt?.seconds||0,tb=b.createdAt?.seconds||0;return tb-ta;});
       ordersLoaded=true;
+      refreshBell();
       ordersPage=1; selectedOrders.clear(); renderOrders();
       loadTrash(true).catch(e=>console.warn("trash",e));
       if(window.bazarLoadAbandoned&&!abandonedLoaded)window.bazarLoadAbandoned(true);
@@ -898,6 +938,7 @@ window.__findDetailRecord=findDetailRecord;
 window.openOrderDetail=function(id){
   const o=findDetailRecord(id);
   if(!o){toast("تعذر العثور على الطلبية","err");return;}
+  markOrderSeen(o);
   renderOrderDetail(o);
   showView("order-detail",document.querySelector('.nav-item[onclick*="orders"]'));
   try{
