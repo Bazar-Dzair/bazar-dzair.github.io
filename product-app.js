@@ -1382,7 +1382,7 @@ try{
 bazarQueuePurchase({content_name:product.name,price:total,category:product.category||"",qty:quantity,id:product.id||""});
 window.__bazarOrderDone=true;
 clearCheckoutDraft();
-window.location.href="/success.html";
+window.location.href="/success.html?v=2";
 
 }catch(err){
   console.error("order submit failed:",err);
