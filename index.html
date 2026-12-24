@@ -296,11 +296,16 @@ function __tsMax(l,k){let w=0;for(const d of l){const v=d&&d.fields&&d.fields[k]
   window.bazarPhone2=function(){var el=document.getElementById("customerPhone2"),v=norm(el&&el.value);return ok(v)&&v!==norm((document.getElementById("customerPhone")||{}).value)?v:"";};
   function add(){
     var first=document.getElementById("customerPhone");if(!first||document.getElementById("customerPhone2"))return;
-    var el=document.createElement("input");el.className="field";el.id="customerPhone2";el.type="tel";el.inputMode="tel";el.placeholder="رقم هاتف ثانٍ (اختياري) / 2e numéro (facultatif)";
-    var hint=document.createElement("small");hint.style.cssText="display:none;color:#d93025";hint.textContent="الرقم الثاني غير صحيح ولن يُرسل / 2e numéro invalide";
+    var el=document.createElement("input");el.className="field";el.id="customerPhone2";el.type="tel";el.inputMode="tel";
+    var hint=document.createElement("small");hint.style.cssText="display:none;color:#d93025;grid-column:1/-1;width:100%";
+    function lang(){var fr=document.documentElement.lang==="fr";el.placeholder=fr?"2e numéro (facultatif)":"رقم هاتف ثانٍ (اختياري)";hint.textContent=fr?"2e numéro invalide, il ne sera pas envoyé":"الرقم الثاني غير صحيح ولن يُرسل";}
+    lang();new MutationObserver(lang).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
     el.addEventListener("input",function(){var v=norm(el.value);hint.style.display=v.length>=10&&!ok(v)?"block":"none";});
     el.addEventListener("blur",function(){hint.style.display=el.value&&!ok(norm(el.value))?"block":"none";});
-    var box=first.closest(".field-wrap")||first;box.after(el,hint);
+    var wrap=first.closest(".field-wrap"),box=el;
+    if(wrap){box=document.createElement("div");box.className="field-wrap";var ic=document.createElement("span");ic.className="fic";ic.textContent="📞";box.append(el,ic);}
+    box.style.gridColumn="1 / -1";box.style.width="100%";
+    (wrap||first).after(box,hint);
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",add);else add();
 })();
