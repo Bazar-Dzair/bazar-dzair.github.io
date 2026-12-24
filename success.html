@@ -172,8 +172,8 @@ h1{color:var(--navy);margin:20px 0 6px;font-size:24px;font-weight:800}
 </script>
 <style>
 #callModal{position:fixed;inset:0;z-index:9999;background:rgba(5,20,45,.85);display:flex;align-items:center;justify-content:center;padding:20px}
-#callModal>div{background:#fff;color:#0b1f3f;border-radius:22px;padding:26px 20px;max-width:380px;width:100%;text-align:center;border:4px solid #ff6a00;max-height:100%;overflow:auto}
-#callModal .i{font-size:64px;display:inline-block;animation:ring 1s infinite}
+#callModal>div{background:#fff;color:#0b1f3f;border-radius:22px;padding:26px 20px;max-width:380px;width:100%;text-align:center;border-top:5px solid #ff6a00;max-height:100%;overflow:auto}
+#callModal .i{font-size:40px;display:inline-block}
 #callModal h2{font-size:24px;margin:10px 0}
 #callModal p{font-size:18px;line-height:1.8;margin:8px 0}
 #callModal .h{background:#fff3e8;border-radius:14px;padding:12px;font-weight:800;font-size:20px}
@@ -184,8 +184,13 @@ h1{color:var(--navy);margin:20px 0 6px;font-size:24px;font-weight:800}
 <script>
 (function(){
   var fr=window.BazarI18n&&BazarI18n.getLang&&BazarI18n.getLang()==="fr";
-  var t=fr?["Attendez notre appel !","Votre commande n’est pas encore confirmée.","🌅 De 9h à 12h<br>🌙 De 15h à 21h","Gardez votre téléphone allumé et répondez à notre appel. Sans confirmation, la commande ne sera pas expédiée.","J’ai compris, j’attends l’appel"]
-           :["انتظر مكالمتنا !","طلبك لم يتأكد بعد.","🌅 صباحًا من 9 إلى 12<br>🌙 مساءً من 3 إلى 9","اترك هاتفك شغالًا ورد على مكالمتنا. بدون تأكيد لن نرسل الطلبية.","فهمت، سأنتظر الاتصال ✅"];
+  var h;
+  try{h=Number(new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Algiers",hour:"2-digit",hourCycle:"h23"}).format(new Date()));}catch(e){h=new Date().getHours();}
+  var w=h<12?(fr?["Aujourd’hui matin, de 9h à 12h",""]:["اليوم صباحًا من 9:00 إلى 12:00",""])
+       :h<21?(fr?["Aujourd’hui après-midi, de 15h à 21h","Sans appel de notre part, attendez-le demain matin de 9h à 12h."]:["اليوم مساءً من 15:00 إلى 21:00","وإن لم نتصل بك، انتظر اتصالنا غدًا صباحًا من 9:00 إلى 12:00."])
+       :(fr?["Demain matin, de 9h à 12h",""]:["غدًا صباحًا من 9:00 إلى 12:00",""]);
+  var t=fr?["Confirmation de votre commande","Nous vous appellerons pour la confirmer :",w[0],(w[1]?w[1]+"<br>":"")+"Merci de garder votre téléphone allumé. La commande est expédiée après confirmation.","D’accord"]
+           :["تأكيد طلبك","سنتصل بك لتأكيد الطلب:",w[0],(w[1]?w[1]+"<br>":"")+"يرجى إبقاء هاتفك مشغّلًا. يُرسل الطلب بعد تأكيده.","حسنًا"];
   var m=document.getElementById("callModal"),ids=["cmT","cmA","cmH","cmB","cmOk"];
   m.dir=fr?"ltr":"rtl";
   ids.forEach(function(id,i){document.getElementById(id).innerHTML=t[i];});
