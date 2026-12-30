@@ -355,9 +355,9 @@
 <section class="view hidden" id="view-reviews">
 <div class="page-head" style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
 <div><h1>التقييمات</h1><p>تقييمات حقيقية فقط من زبائنك — راجعها ثم انشر ما تريد إظهاره في صفحة المنتج.</p></div>
-<div class="orders-filter-wrap" style="display:flex;gap:8px">
-<button class="funnel-btn" onclick="window.wipeOldManualRatings()" title="حذف الأرقام اليدوية القديمة (تقييم/عدد) من كل المنتجات دفعة واحدة" type="button">🧹 حذف التقييمات اليدوية القديمة</button>
-<button class="funnel-btn" id="reviewsFilterBtn" onclick="window.toggleReviewsFilterMenu()" type="button">🔽 فلتر</button>
+<div class="orders-filter-wrap" style="display:flex;gap:8px;flex-wrap:wrap">
+<button style="width:auto;height:auto;min-height:44px;padding:8px 14px;white-space:nowrap;line-height:1.4;font-size:13px;flex:0 0 auto" class="funnel-btn" onclick="window.wipeOldManualRatings()" title="حذف الأرقام اليدوية القديمة (تقييم/عدد) من كل المنتجات دفعة واحدة" type="button">🧹 حذف التقييمات اليدوية القديمة</button>
+<button style="width:auto;height:auto;min-height:44px;padding:8px 14px;white-space:nowrap;line-height:1.4;font-size:13px;flex:0 0 auto" class="funnel-btn" id="reviewsFilterBtn" onclick="window.toggleReviewsFilterMenu()" type="button">🔽 فلتر</button>
 <div class="orders-filter-menu hidden" id="reviewsFilterMenu">
 <button class="active" data-status="pending" onclick="window.setReviewStatusFilter('pending')" type="button">قيد المراجعة</button>
 <button data-status="approved" onclick="window.setReviewStatusFilter('approved')" type="button">منشورة</button>
