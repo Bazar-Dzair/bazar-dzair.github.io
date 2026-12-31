@@ -2734,6 +2734,28 @@ function bdFbSquareCards(p){
   });
 }
 // ===== نشر المنتج على صفحة Facebook بعد المراجعة =====
+function bdFbAskPage(){
+  return new Promise(done=>{
+    const bg=document.createElement("div");
+    bg.dir="rtl";
+    bg.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(7,27,51,.6);display:flex;align-items:center;justify-content:center;padding:20px";
+    const box=document.createElement("div");
+    box.style.cssText="background:#fff;border-radius:18px;padding:18px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px";
+    const title=document.createElement("strong");
+    title.textContent="وين تحب تنشر؟";
+    title.style.cssText="text-align:center;font-size:18px;color:#071b33";
+    box.appendChild(title);
+    [["1","الصفحة الأولى","#1877f2"],["2","الصفحة الثانية","#ff6a00"],["3","الصفحتين مع بعض","#071b33"],["","إلغاء","#64748b"]].forEach(([value,label,color])=>{
+      const b=document.createElement("button");
+      b.type="button";b.textContent=label;
+      b.style.cssText="border:0;border-radius:12px;padding:14px;font:inherit;font-weight:700;color:#fff;background:"+color;
+      b.onclick=()=>{bg.remove();done(value);};
+      box.appendChild(b);
+    });
+    bg.appendChild(box);
+    document.body.appendChild(bg);
+  });
+}
 async function bdFbSend(choice,payload){
   const pages=choice==="3"?["1","2"]:[choice==="2"?"2":"1"];
   const out=[];let ok=true;
@@ -2809,12 +2831,12 @@ window.publishFacebookCarousel=async function(){
   if(!message||!message.trim())return;
   const user=window.bazarAuth&&window.bazarAuth.currentUser;
   if(!user){show("انتهت الجلسة، سجّل الدخول من جديد","err");return;}
-  const choice=prompt("وين تنشر؟ 1 = الصفحة الأولى، 2 = الثانية، 3 = الزوج","1");
-  if(!["1","2","3"].includes(String(choice).trim()))return;
+  const choice=await bdFbAskPage();
+  if(!choice)return;
   show("⏳ جاري النشر...","ok");
   try{
     const idToken=await user.getIdToken(true);
-    const res=await bdFbSend(String(choice).trim(),{idToken,message,items});
+    const res=await bdFbSend(choice,{idToken,message,items});
     if(res.ok)show("تم نشر الكاروسيل ✅","ok");else alert(res.text);
   }catch(e){alert("⚠️ انقطع الاتصال. تحقق من الصفحة قبل إعادة المحاولة.");}
 };
