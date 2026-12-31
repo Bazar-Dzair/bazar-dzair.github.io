@@ -2734,6 +2734,21 @@ function bdFbSquareCards(p){
   });
 }
 // ===== نشر المنتج على صفحة Facebook بعد المراجعة =====
+async function bdFbSend(choice,payload){
+  const pages=choice==="3"?["1","2"]:[choice==="2"?"2":"1"];
+  const out=[];let ok=true;
+  for(const n of pages){
+    let msg;
+    try{
+      const r=await fetch(BAZAR_WORKER_BASE+"/facebook-publish"+(n==="2"?"-2":""),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok&&j.ok)msg="✅ تم النشر";
+      else{ok=false;msg=j.uncertain?"⚠️ لم يصل رد، تحقق من الصفحة قبل الإعادة":"❌ "+(j.detail||j.error||"فشل النشر");}
+    }catch(e){ok=false;msg="⚠️ انقطع الاتصال، تحقق من الصفحة قبل الإعادة";}
+    out.push("الصفحة "+n+": "+msg);
+  }
+  return {ok,text:out.join(" | ")};
+}
 window.publishToFacebookPage=function(id){
   const p=products.find(x=>x.id===id);
   if(!p){show("تعذر العثور على المنتج","err");return;}
@@ -2753,7 +2768,8 @@ window.publishToFacebookPage=function(id){
     <img alt="" style="width:100%;max-height:260px;object-fit:contain;border-radius:10px">
     <label>نص المنشور (راجعه قبل النشر)<textarea rows="8"></textarea></label>
     <p data-status>${Number(p.stock||0)<=0?"⚠️ المخزون نفد.":""}</p>
-    <div class="bd-marketplace-actions"><button type="button" data-cancel>إغلاق</button><button type="button" class="primary" data-send>نشر على الصفحة</button></div>
+    <label>الصفحة <select data-page><option value="1">الصفحة الأولى</option><option value="2">الصفحة الثانية</option><option value="3">الصفحتين</option></select></label>
+    <div class="bd-marketplace-actions"><button type="button" data-cancel>إغلاق</button><button type="button" class="primary" data-send>نشر</button></div>
   </section>`;
   modal.querySelector("img").src=image;
   const box=modal.querySelector("textarea"),status=modal.querySelector("[data-status]"),send=modal.querySelector("[data-send]");
@@ -2767,11 +2783,9 @@ window.publishToFacebookPage=function(id){
     try{
       const idToken=await user.getIdToken(true);
       sent=true;
-      const r=await fetch(BAZAR_WORKER_BASE+"/facebook-publish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,message:box.value,items:bdFbSquareCards(p)})});
-      const j=await r.json().catch(()=>({}));
-      if(r.ok&&j.ok){status.textContent="✅ تم النشر على الصفحة";show("تم النشر على الصفحة ✅","ok");return;}
-      if(j.uncertain){status.textContent="⚠️ لم يصل رد من Facebook. تحقق من الصفحة قبل إعادة المحاولة.";}
-      else status.textContent="❌ "+(j.detail||j.error||(r.status===404?"انشر نسخة الـ Worker الجديدة أولاً":"فشل النشر"));
+      const res=await bdFbSend(modal.querySelector("[data-page]").value,{idToken,message:box.value,items:bdFbSquareCards(p)});
+      status.textContent=res.text;
+      if(res.ok){show("تم النشر ✅","ok");return;}
     }catch(e){
       status.textContent=sent?"⚠️ انقطع الاتصال. تحقق من الصفحة قبل إعادة المحاولة.":"❌ تعذر تجديد جلسة الدخول";
     }
@@ -2795,13 +2809,13 @@ window.publishFacebookCarousel=async function(){
   if(!message||!message.trim())return;
   const user=window.bazarAuth&&window.bazarAuth.currentUser;
   if(!user){show("انتهت الجلسة، سجّل الدخول من جديد","err");return;}
+  const choice=prompt("وين تنشر؟ 1 = الصفحة الأولى، 2 = الثانية، 3 = الزوج","1");
+  if(!["1","2","3"].includes(String(choice).trim()))return;
   show("⏳ جاري النشر...","ok");
   try{
     const idToken=await user.getIdToken(true);
-    const r=await fetch(BAZAR_WORKER_BASE+"/facebook-publish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({idToken,message,items})});
-    const j=await r.json().catch(()=>({}));
-    if(r.ok&&j.ok){show("تم نشر الكاروسيل ✅","ok");return;}
-    alert("❌ "+(j.detail||j.error||"فشل النشر"));
+    const res=await bdFbSend(String(choice).trim(),{idToken,message,items});
+    if(res.ok)show("تم نشر الكاروسيل ✅","ok");else alert(res.text);
   }catch(e){alert("⚠️ انقطع الاتصال. تحقق من الصفحة قبل إعادة المحاولة.");}
 };
 window.prepareMarketplaceListing=function(id,openSetup){
