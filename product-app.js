@@ -54,10 +54,39 @@ function showVisitBadge(status,kind){
 }
 // 🤖 الروبوتات (Googlebot/Lighthouse/فحص الرابط...) تُنفّذ JavaScript بذاكرة فارغة فكانت تُحتسب زواراً جدداً في كل زحف؛ نتجاهلها.
 function bazarIsBot(){try{var u=navigator.userAgent||"";return navigator.webdriver===true||/bot|crawl|spider|slurp|adsbot|mediapartners|inspectiontool|storebot|lighthouse|pagespeed|headlesschrome|facebookexternalhit|bingpreview|petalbot|yandex|baiduspider|semrush|ahrefs|gtmetrix|pingdom/i.test(u)}catch(e){return false}}
+// 🧍 فحص اسم المتصفح وحده لا يكفي: فواحص الروابط (مثلاً بعد النشر في مجموعات فيسبوك) قد تفتح الصفحة
+// بمتصفح يبدو عاديًا وبذاكرة فارغة، والتطبيقات قد تحمّلها مسبقًا قبل أن يراها أحد. لذلك لا نحتسب إلا بعد
+// تفاعل حقيقي (لمس/فأرة/عجلة/لوحة مفاتيح) مع بقاء الصفحة ظاهرة 3 ثوانٍ على الأقل.
+// حدث scroll مستثنى عمدًا لأن السكربتات تستطيع إطلاقه.
+let bazarHumanPromise=null;
+function bazarWhenHuman(){
+  if(bazarHumanPromise)return bazarHumanPromise;
+  bazarHumanPromise=new Promise(resolve=>{
+    const events=["pointerdown","touchstart","mousemove","wheel","keydown"];
+    let interacted=false,dwelled=false,timer=null;
+    const done=()=>{
+      if(!interacted||!dwelled||document.visibilityState!=="visible")return;
+      events.forEach(n=>removeEventListener(n,onInput,true));
+      document.removeEventListener("visibilitychange",onVisibility);
+      resolve();
+    };
+    const onInput=e=>{if(e.isTrusted){interacted=true;done();}};
+    const onVisibility=()=>{
+      clearTimeout(timer);
+      if(document.visibilityState==="visible"&&!dwelled)timer=setTimeout(()=>{dwelled=true;done();},3000);
+      else done();
+    };
+    events.forEach(n=>addEventListener(n,onInput,{capture:true,passive:true}));
+    document.addEventListener("visibilitychange",onVisibility);
+    onVisibility();
+  });
+  return bazarHumanPromise;
+}
 async function trackSiteVisit(dbInst,doc,setDoc,increment,serverTimestamp){
   try{
     if(bazarIsBot())return;
     if(localStorage.getItem("bazarIsAdmin")==="1"){showVisitBadge("admin","site");return;}
+    await bazarWhenHuman();
     const today=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Algiers"});
     if(localStorage.getItem("bazarVisitDate")===today){showVisitBadge("duplicate","site");return;}
     await setDoc(doc(dbInst,"visits",today),{count:increment(1),updatedAt:serverTimestamp()},{merge:true});
@@ -96,10 +125,11 @@ async function trackProductView(dbInst,doc,setDoc,updateDoc,increment,serverTime
     if(!productId)return;
     if(bazarIsBot())return;
     if(localStorage.getItem("bazarIsAdmin")==="1"){showVisitBadge("admin","product");return;}
+    const src=detectTrafficSource(); // يُقرأ قبل الانتظار، ما دام الرابط الأصلي (fbclid/utm) كما هو
+    await bazarWhenHuman();
     const today=new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Algiers"});
     const key="bazarProductViewDate_"+productId;
     if(localStorage.getItem(key)===today){showVisitBadge("duplicate","product");return;}
-    const src=detectTrafficSource();
     const ref=doc(dbInst,"productViews",productId);
     const name=String(productName||"").slice(0,200);
     // ⚠️ ملاحظة مهمة: المفتاح المنقّط ("sources."+src) يخدم فقط مع updateDoc — هو الوحيد اللي
